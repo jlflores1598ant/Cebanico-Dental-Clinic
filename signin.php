@@ -3,8 +3,8 @@ session_start();
 date_default_timezone_set("Asia/Manila");
 require_once "db_connect.php";
 
-// Dedicated Make.com webhook for sign-up / sign-in email verification
-$webhookUrl = "https://hook.us2.make.com/g4w8vvh2tkj72wj1e87qj7s98oeqsrfj";
+// Dedicated Make.com webhook for sign-up / sign-in email verification (cdcsignotp)
+$webhookUrl = "https://hook.eu1.make.com/8oz77ln3g5se1qm4lmdy75lui0tc93fp";
 
 // Dynamic self-target so this works whether saved as signin.php or signup.php
 $currentPage = htmlspecialchars(basename($_SERVER["PHP_SELF"]));

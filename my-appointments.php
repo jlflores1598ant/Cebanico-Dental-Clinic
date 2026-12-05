@@ -11,7 +11,7 @@ if (!isset($_SESSION["patient"]) || !is_array($_SESSION["patient"]) || empty($_S
 
 $patientSession = $_SESSION["patient"];
 $patientEmail   = strtolower(trim((string)$patientSession["email"]));
-$webhookUrl     = "https://hook.us2.make.com/ch21y91yn7oblt5jo2d2y09qulq4bn46";
+$webhookUrl     = "https://hook.eu1.make.com/2fclldv8qyafokwo62upwq3oxrwbusuk";
 
 // Helper to safely check optional columns across database versions
 function tableHasColumn(mysqli $conn, string $table, string $column): bool

@@ -4,7 +4,7 @@ date_default_timezone_set("Asia/Manila");
 require_once "db_connect.php";
 
 // Hook for booking appointment verification
-$webhookUrl = "https://hook.us2.make.com/ch21y91yn7oblt5jo2d2y09qulq4bn46";
+$webhookUrl = "https://hook.eu1.make.com/2fclldv8qyafokwo62upwq3oxrwbusuk";
 
 function tableHasColumn(mysqli $conn, string $table, string $column): bool
 {
