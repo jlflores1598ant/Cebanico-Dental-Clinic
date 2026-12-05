@@ -3,7 +3,7 @@
 $host     = "sql109.infinityfree.com"; // <-- REPLACE WITH YOUR NEW MYSQL HOSTNAME FROM MYQL DATABASES PAGE
 $user     = "if0_43617099";            // Your New InfinityFree Database Username
 $password = "cebanicodc0910";          // Your New InfinityFree Account/Panel Password
-$dbname   = "if0_43617099_Cebanicodc"; // Your New Database Name
+$dbname   = "if0_43617099_CebanicoDentalClinic"; // Your New Database Name
 
 // Create connection using MySQLi
 $conn = new mysqli($host, $user, $password, $dbname);

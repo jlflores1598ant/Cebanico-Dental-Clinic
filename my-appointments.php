@@ -1,6 +1,7 @@
 <?php
 session_start();
 date_default_timezone_set("Asia/Manila");
+mysqli_report(MYSQLI_REPORT_OFF);
 require_once "db_connect.php";
 
 // Require active patient session
@@ -75,7 +76,7 @@ function triggerAppointmentWebhook(string $webhookUrl, array $payload): void
             "Accept: application/json"
         ],
         CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_TIMEOUT        => 5,
+        CURLOPT_TIMEOUT        => 8,
         CURLOPT_SSL_VERIFYPEER => true
     ]);
     curl_exec($ch);
@@ -92,8 +93,10 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     if ($appointmentId <= 0) {
         $errorMsg = "Invalid appointment selected.";
     } else {
+        $selectApptTime = $hasApptTimeInAppts ? ", a.appointment_time" : ", '' AS appointment_time";
         $ownerStmt = $conn->prepare(
-            "SELECT a.appointment_id, a.request_id, a.appointment_date, a.service, a.status, a.remarks,
+            "SELECT a.appointment_id, a.request_id, a.appointment_date, a.service, a.status, a.remarks
+                    {$selectApptTime},
                     r.full_name, r.email, r.contact_number
              FROM appointments a
              INNER JOIN appointment_requests r ON a.request_id = r.request_id
@@ -160,9 +163,10 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 if (!empty($validationErrors)) {
                     $errorMsg = implode(" ", $validationErrors);
                 } else {
-                    $newDayOfWeek = $dateObj->format("l");
-                    $requestId    = (int)$targetAppt["request_id"];
-                    $refNumber    = "CDC-" . str_pad((string)$appointmentId, 4, "0", STR_PAD_LEFT);
+                    $newDayOfWeek  = $dateObj->format("l");
+                    $requestId     = (int)$targetAppt["request_id"];
+                    $refNumber     = "CDC-" . str_pad((string)$appointmentId, 4, "0", STR_PAD_LEFT);
+                    $effectiveTime = $newTime !== "" ? $newTime : trim((string)($targetAppt["appointment_time"] ?? "10:00 AM"));
 
                     if ($hasApptTimeInReqs && $newTime !== "") {
                         $updReq = $conn->prepare(
@@ -205,16 +209,20 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
                         triggerAppointmentWebhook($webhookUrl, [
                             "event_type"       => "appointment_updated",
+                            "clinic_name"      => "Cebanico Dental Clinic",
                             "reference_number" => $refNumber,
                             "appointment_id"   => $appointmentId,
+                            "request_id"       => $requestId,
                             "full_name"        => $targetAppt["full_name"],
                             "email"            => $targetAppt["email"],
+                            "to_email"         => $targetAppt["email"],
                             "contact_number"   => $newContact,
                             "service"          => $newService,
                             "appointment_date" => $newDate,
-                            "appointment_time" => $newTime,
+                            "appointment_time" => $effectiveTime,
                             "pretty_date"      => $dateObj->format("l, F j, Y"),
-                            "day_of_week"      => $newDayOfWeek
+                            "day_of_week"      => $newDayOfWeek,
+                            "status"           => "Pending"
                         ]);
                     } else {
                         $errorMsg = "Could not update appointment: " . $updAppt->error;
@@ -242,16 +250,24 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 if ($cancelStmt->execute()) {
                     $successMsg = "Appointment " . $refNumber . " has been cancelled.";
 
+                    $cancelDateObj = DateTime::createFromFormat("Y-m-d", (string)$targetAppt["appointment_date"]);
                     triggerAppointmentWebhook($webhookUrl, [
                         "event_type"       => "appointment_cancelled",
+                        "clinic_name"      => "Cebanico Dental Clinic",
                         "reference_number" => $refNumber,
                         "appointment_id"   => $appointmentId,
+                        "request_id"       => (int)$targetAppt["request_id"],
                         "full_name"        => $targetAppt["full_name"],
                         "email"            => $targetAppt["email"],
+                        "to_email"         => $targetAppt["email"],
                         "contact_number"   => $targetAppt["contact_number"],
                         "service"          => $targetAppt["service"],
                         "appointment_date" => $targetAppt["appointment_date"],
-                        "cancel_reason"    => $cancelReason
+                        "appointment_time" => trim((string)($targetAppt["appointment_time"] ?? "10:00 AM")),
+                        "pretty_date"      => $cancelDateObj ? $cancelDateObj->format("l, F j, Y") : $targetAppt["appointment_date"],
+                        "day_of_week"      => $cancelDateObj ? $cancelDateObj->format("l") : "",
+                        "cancel_reason"    => $cancelReason,
+                        "status"           => "Cancelled"
                     ]);
                 } else {
                     $errorMsg = "Could not cancel appointment: " . $cancelStmt->error;

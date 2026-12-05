@@ -11,6 +11,13 @@ if (!isset($_SESSION["patient"]) || !is_array($_SESSION["patient"])) {
 $patientSession = $_SESSION["patient"];
 $isSignedIn     = !empty($patientSession["email"]);
 
+// Surface any validation or database errors returned from process-appointment.php
+$bookingErrors = [];
+if (isset($_SESSION["booking_errors"]) && is_array($_SESSION["booking_errors"])) {
+    $bookingErrors = $_SESSION["booking_errors"];
+    unset($_SESSION["booking_errors"]);
+}
+
 // Check if redirected back after successful verification
 $verificationPopup = null;
 if (isset($_SESSION["verification_complete"]) && is_array($_SESSION["verification_complete"])) {
@@ -67,7 +74,7 @@ $services = [
                     <li><a href="index.php#home">Home</a></li>
                     <li><a href="index.php#services">Services</a></li>
                     <li><a href="aboutus.php">About</a></li>
-                    <li><a href="signin.php" class="nav-contact-btn active">Book Appointment</a></li>
+                    <li><a href="appointment.php" class="nav-contact-btn active">Book Appointment</a></li>
                 </ul>
 
                 <?php if ($isSignedIn) { ?>
@@ -182,6 +189,14 @@ $services = [
             <div class="appointment-form-wrapper">
                 <form class="appointment-form glass-card" action="process-appointment.php" method="POST" novalidate>
                     
+                    <?php if (!empty($bookingErrors)) { ?>
+                        <div class="verify-error-banner" role="alert">
+                            <?php foreach ($bookingErrors as $err) { ?>
+                                <div><?php echo htmlspecialchars($err); ?></div>
+                            <?php } ?>
+                        </div>
+                    <?php } ?>
+
                     <div class="form-group">
                         <label for="fullName">Full name</label>
                         <input type="text" id="fullName" name="fullName" placeholder="Juan Dela Cruz" value="<?php echo htmlspecialchars($patientSession["username"] ?? ""); ?>" autocomplete="name" required>
@@ -283,7 +298,7 @@ $services = [
                     <h3>Get in Touch</h3>
                     <div class="footer-content">
                         <p>Have questions or ready to get started? Reach out to us. Your perfect smile is just a call away.</p>
-                        <a href="signin.php" style="color: var(--primary, #0ea5e9); font-weight: 600; display: inline-block; margin-top: 12px;">Book an Appointment &rarr;</a>
+                        <a href="appointment.php" style="color: var(--primary, #0ea5e9); font-weight: 600; display: inline-block; margin-top: 12px;">Book an Appointment &rarr;</a>
                     </div>
                 </div>
 

@@ -1,6 +1,7 @@
 <?php
 session_start();
 date_default_timezone_set("Asia/Manila");
+mysqli_report(MYSQLI_REPORT_OFF);
 require_once "db_connect.php";
 
 // Dedicated Make.com webhook for sign-up / sign-in email verification (cdcsignotp)
@@ -491,12 +492,6 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 $gibberishError = isFakeOrGibberishEmail($email);
                 if ($gibberishError !== null) {
                     $errors[] = $gibberishError;
-                } elseif (function_exists("checkdnsrr")) {
-                    $hasMx = @checkdnsrr($domain, "MX");
-                    $hasA  = $hasMx ? true : @checkdnsrr($domain, "A");
-                    if (!$hasMx && !$hasA) {
-                        $errors[] = "The domain (@" . $domain . ") is not a registered email provider. Please enter a real email address.";
-                    }
                 }
             }
         }
