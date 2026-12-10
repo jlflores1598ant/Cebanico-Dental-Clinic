@@ -1,60 +1,103 @@
 <?php
+session_start();
+$isSignedIn = isset($_SESSION["patient"]) && is_array($_SESSION["patient"]) && !empty($_SESSION["patient"]["email"]);
+
+// Helper to resolve case-insensitive / extension-flexible image paths on Linux hosting (InfinityFree)
+function resolveClinicImage(string $preferredPath, array $fallbacks = []): string {
+    $candidates = array_merge([$preferredPath], $fallbacks);
+    foreach ($candidates as $relPath) {
+        $fullPath = __DIR__ . '/' . ltrim($relPath, '/');
+        if (file_exists($fullPath)) {
+            return $relPath;
+        }
+        // Scan directory for case-insensitive filename match (any extension)
+        $dir = dirname($fullPath);
+        $targetBase = strtolower(pathinfo($relPath, PATHINFO_FILENAME));
+        if (is_dir($dir)) {
+            foreach (scandir($dir) as $entry) {
+                if ($entry === '.' || $entry === '..') continue;
+                if (strtolower(pathinfo($entry, PATHINFO_FILENAME)) === $targetBase) {
+                    $relDir = dirname($relPath);
+                    return ($relDir === '.' ? '' : $relDir . '/') . $entry;
+                }
+            }
+        }
+    }
+    return $preferredPath;
+}
+
+$slide1Img = resolveClinicImage("Images/FrontDeskWlogo.png", [
+    "Images/frontdeskwlogo.png",
+    "Images/FrontDeskWlogo.jpg",
+    "Images/FrontDeskWlogo.jpeg",
+    "Images/FrontDesk.png",
+    "Images/FrontDesk.jpg"
+]);
+
+$slide2Img = resolveClinicImage("Images/OutsideClinic.png", [
+    "Images/outsideclinic.png",
+    "Images/OutsideClinic.jpg",
+    "Images/OutsideClinic.jpeg",
+    "Images/Outside.png",
+    "Images/Outside.jpg"
+]);
+
 // Define our services in a PHP array for easy maintenance
 $services = [
     [
         "title" => "Consultation",
         "desc" => "Comprehensive dental checkup, x-ray reviews, and personalized treatment planning to ensure your optimal oral health. | ⏱ Estimated Time: 30 mins",
-        "img" => "Images/Consultation.jpg"
+        "img" => resolveClinicImage("Images/Consultation.jpg")
     ],
     [
         "title" => "Oral Prophylaxis (Cleaning)",
         "desc" => "Professional teeth cleaning to remove plaque, tartar, and stains, preventing cavities and gum disease. | ⏱ Estimated Time: 40 mins",
-        "img" => "Images/Cleaning.jpg"
+        "img" => resolveClinicImage("Images/Cleaning.jpg")
     ],
     [
         "title" => "Tooth Extraction (Bunot)",
         "desc" => "Safe and painless removal of damaged, severely decayed, or problematic teeth, including wisdom teeth extraction. | ⏱ Estimated Time: 45 mins",
-        "img" => "Images/Extraction.jpg"
+        "img" => resolveClinicImage("Images/Extraction.jpg")
     ],
     [
         "title" => "Tooth Restoration (Pasta)",
         "desc" => "High-quality tooth-colored composite fillings to repair cavities, chipped teeth, and restore your natural smile. | ⏱ Estimated Time: 55 mins",
-        "img" => "Images/Restoration(PASTA).jpg"
+        "img" => resolveClinicImage("Images/Restoration(PASTA).jpg")
     ],
     [
         "title" => "Dentures (Pustiso)",
         "desc" => "Custom-fitted removable partial or complete dentures to replace missing teeth and restore chewing function. | ⏱ Estimated Time: 40 mins",
-        "img" => "Images/Denture.jpg"
+        "img" => resolveClinicImage("Images/Denture.jpg")
     ],
     [
         "title" => "Teeth Whitening",
         "desc" => "Professional bleaching treatments to safely and effectively brighten discolored or stained teeth. | ⏱ Estimated Time: 90 mins",
-        "img" => "Images/Whitening.jpg"
+        "img" => resolveClinicImage("Images/Whitening.jpg")
     ],
     [
         "title" => "Braces Installation",
         "desc" => "Orthodontic treatment setup using metal or ceramic brackets to correct misaligned teeth and bite issues. | ⏱ Estimated Time: 80 mins",
-        "img" => "Images/Braces.png"
+        "img" => resolveClinicImage("Images/Braces.png")
     ],
     [
         "title" => "Braces Adjustment",
         "desc" => "Routine orthodontic visits to tighten wires, monitor progress, and ensure proper teeth alignment. | ⏱ Estimated Time: 30 mins",
-        "img" => "Images/Braces.png"
+        "img" => resolveClinicImage("Images/Braces.png")
     ],
     [
         "title" => "EMAX Crown",
         "desc" => "High-quality ceramic crowns to restore the appearance and function of damaged or decayed teeth.",
-        "img" => "Images/EMAX Crown.jpg"
+        "img" => resolveClinicImage("Images/EMAX Crown.jpg")
     ],
     [
         "title" => "Root Canal Treatment",
         "desc" => "Endodontic therapy to save severely infected or decaying teeth by cleaning out the infected pulp and sealing it. | ⏱ Estimated Time: 100 mins",
-        "img" => "Images/RootCanal.jpg"
+        "img" => resolveClinicImage("Images/RootCanal.jpg")
     ],
     [
         "title" => "Fixed Bridge - Tooth Preparation",
         "desc" => "Preparation and placement of permanent prosthetic bridges to seamlessly fill the gaps left by missing teeth. | ⏱ Estimated Time: 60 mins",
-        "img" => "Images/FixedBridge.jpg"
+        "img" => resolveClinicImage("Images/FixedBridge.jpg")
     ]
 ];
 ?>
@@ -77,7 +120,7 @@ $services = [
             document.documentElement.setAttribute('data-theme', 'dark');
         }
     </script>
-    <link rel="stylesheet" href="styles.css?v=21">
+    <link rel="stylesheet" href="styles.css?v=42">
 </head>
 <body>
 
@@ -92,9 +135,14 @@ $services = [
                     <li><a href="#home" class="active">Home</a></li>
                     <li><a href="#services">Services</a></li>
                     <li><a href="aboutus.php">About</a></li>
-                    <li><a href="appointment.php" class="nav-contact-btn">Book Appointment</a></li>
+                    <li><a href="<?php echo $isSignedIn ? 'appointment.php' : 'signin.php'; ?>" class="nav-contact-btn">Book Appointment</a></li>
                 </ul>
-                
+                <a href="<?php echo $isSignedIn ? 'profile.php' : 'signin.php'; ?>" class="nav-profile-btn <?php echo $isSignedIn ? 'is-signed-in' : ''; ?>" aria-label="My Profile" title="My Profile">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                        <circle cx="12" cy="7" r="4"></circle>
+                    </svg>
+                </a>
                 <div class="theme-toggle" id="themeToggle" aria-label="Toggle Dark Mode" title="Toggle Theme">
                     <!-- Sun Icon -->
                     <svg class="sun-icon" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
@@ -116,7 +164,7 @@ $services = [
 
             <div class="slide active">
                 <div class="slide-overlay-gradient"></div>
-                <img src="Images/FrontDeskWlogo.png" alt="Slide 1">
+                <img src="<?php echo htmlspecialchars($slide1Img, ENT_QUOTES); ?>" alt="Cebanico Dental Clinic Front Desk">
                 <div class="slide-content-overlay reveal">
                     <span class="eyebrow-text">Cebanico Dental Clinic</span>
                     <h1>Mabuhay, <span class="hero-highlight">Welcome!</span></h1>
@@ -130,7 +178,7 @@ $services = [
 
             <div class="slide">
                 <div class="slide-overlay-gradient"></div>
-                <img src="Images/OutsideClinic.png" alt="Slide 2">
+                <img src="<?php echo htmlspecialchars($slide2Img, ENT_QUOTES); ?>" alt="Cebanico Dental Clinic Exterior">
                 <div class="slide-content-overlay wide-overlay slide-split reveal">
                     
                     <div class="split-left aesthetic-left">
@@ -151,7 +199,7 @@ $services = [
                                 <li><span>Sunday:</span> 10AM – 6PM</li>
                             </ul>
                             <div class="buttons">
-                                <a href="appointment.php" class="btn btn-primary">Book Appointment</a>
+                                <a href="<?php echo $isSignedIn ? 'appointment.php' : 'signin.php'; ?>" class="btn btn-primary">Book Appointment</a>
                             </div>
                         </div>
                     </div>
@@ -186,7 +234,7 @@ $services = [
                 ?>
                     <div class="carousel-item" onclick="handleCarouselClick(<?php echo $index; ?>, '<?php echo $safeTitle; ?>', '<?php echo $safeDesc; ?>')">
                         <div class="carousel-inner">
-                            <img src="<?php echo $service['img']; ?>" alt="<?php echo $service['title']; ?>">
+                            <img src="<?php echo htmlspecialchars($service['img'], ENT_QUOTES); ?>" alt="<?php echo $safeTitle; ?>">
                             <div class="carousel-overlay">
                                 <h3><?php echo $service['title']; ?></h3>
                             </div>
@@ -223,7 +271,7 @@ $services = [
                     <h3>Get in Touch <span class="toggle-icon">+</span></h3>
                     <div class="footer-content">
                         <p>Have questions or ready to get started? Reach out to us. Your perfect smile is just a call away.</p>
-                        <a href="appointment.php" class="inquiry-btn">Book an Appointment &rarr;</a>
+                        <a href="<?php echo $isSignedIn ? 'appointment.php' : 'signin.php'; ?>" class="inquiry-btn">Book an Appointment &rarr;</a>
                     </div>
                 </div>
                 
@@ -270,10 +318,7 @@ $services = [
             </div>
         </div>
     </footer>
-    <script src="index.js?v=21"></script>
-
-    
+    <script src="index.js?v=42"></script>
 
 </body>
 </html>
-

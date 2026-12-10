@@ -1,263 +1,279 @@
 <?php
+session_start();
+date_default_timezone_set("Asia/Manila");
+mysqli_report(MYSQLI_REPORT_OFF);
 require_once "db_connect.php";
+require_once "booking-helpers.php";
 
-// Only accept form submissions
+sendNoCacheHeaders();
+
+// Dedicated Make.com webhook for appointment creation, verification, updates, and cancellations
+$webhookUrl = "https://hook.eu1.make.com/2fclldv8qyafokwo62upwq3oxrwbusuk";
+
 if ($_SERVER["REQUEST_METHOD"] !== "POST") {
     header("Location: appointment.php");
     exit;
 }
 
-// ---------- 1. Collect and clean the input ----------
-$fullName = trim($_POST["fullName"]        ?? "");
-$email    = trim($_POST["email"]           ?? "");
-$contact  = trim($_POST["contactNumber"]   ?? "");
-$service  = trim($_POST["service"]         ?? "");
-$apptDate = trim($_POST["appointmentDate"] ?? "");
-$consent  = isset($_POST["consent"]) ? 1 : 0;
+// Bookings are only accepted from a signed-in patient; their details come from sign-up
+if (!isset($_SESSION["patient"]) || !is_array($_SESSION["patient"]) || empty($_SESSION["patient"]["email"])) {
+    header("Location: signin.php");
+    exit;
+}
 
-// ---------- 2. Server-side validation ----------
+if (!isset($conn) || !($conn instanceof mysqli) || $conn->connect_errno) {
+    $_SESSION["booking_errors"] = ["Database connection failed. Please try again later."];
+    header("Location: appointment.php");
+    exit;
+}
+
+function tableHasColumn(mysqli $conn, string $table, string $column): bool
+{
+    $safeTable  = preg_replace("/[^a-zA-Z0-9_]/", "", $table);
+    $safeColumn = $conn->real_escape_string($column);
+    $res = $conn->query("SHOW COLUMNS FROM `{$safeTable}` LIKE '{$safeColumn}'");
+    if ($res instanceof mysqli_result) {
+        $exists = $res->num_rows > 0;
+        $res->free();
+        return $exists;
+    }
+    return false;
+}
+
+function sendAppointmentWebhook(string $webhookUrl, array $payload): void
+{
+    if (empty($webhookUrl)) {
+        return;
+    }
+
+    $ch = curl_init($webhookUrl);
+    curl_setopt_array($ch, [
+        CURLOPT_POST           => true,
+        CURLOPT_POSTFIELDS     => json_encode($payload),
+        CURLOPT_HTTPHEADER     => [
+            "Content-Type: application/json",
+            "Accept: application/json"
+        ],
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_TIMEOUT        => 8,
+        CURLOPT_SSL_VERIFYPEER => true
+    ]);
+    curl_exec($ch);
+    curl_close($ch);
+}
+
+// Name, email and contact number are taken from the signed-in account (provided during sign-up),
+// so the booking form only asks for services and time.
+$patientSession   = $_SESSION["patient"];
+$fullName         = trim((string)($patientSession["username"] ?? ""));
+$email            = strtolower(trim((string)($patientSession["email"] ?? "")));
+$contactNumber    = preg_replace("/[^0-9]/", "", (string)($patientSession["contact_number"] ?? ""));
+$selectedServices = cleanSelectedServices($_POST["service"] ?? []);
+$service          = implode(", ", $selectedServices);
+$appointmentDate  = trim($_POST["appointmentDate"] ?? "");
+$appointmentTime  = trim($_POST["appointmentTime"] ?? "");
+$consent         = isset($_POST["consent"]) ? 1 : 0;
+
 $errors = [];
 
-$allowedServices = [
-    "Consultation",
-    "Oral Prophylaxis (Cleaning)",
-    "Tooth Extraction (Bunot)",
-    "Tooth Restoration (Pasta)",
-    "Dentures (Pustiso)",
-    "Teeth Whitening",
-    "Braces Installation",
-    "Braces Adjustment",
-    "EMAX Crown",
-    "Root Canal Treatment",
-    "Fixed Bridge - Tooth Preparation"
-];
-
-if ($fullName === "" || !preg_match("/^[A-Za-z\s]+$/", $fullName)) {
-    $errors[] = "Please enter a valid full name (letters and spaces only).";
+if ($fullName === "" || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+    $errors[] = "Your account details are incomplete. Please sign in again.";
 }
-if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-    $errors[] = "Please enter a valid email address.";
+if (!preg_match("/^09[0-9]{9}$/", $contactNumber)) {
+    $errors[] = "Your account has no valid contact number. Please update it in My Profile.";
 }
-if (!preg_match("/^[0-9]{7,15}$/", $contact)) {
-    $errors[] = "Please enter a valid contact number (numbers only).";
+if (empty($selectedServices)) {
+    $errors[] = "Please select at least one dental service.";
 }
-if (!in_array($service, $allowedServices, true)) {
-    $errors[] = "Please select a valid service.";
-}
-if ($consent !== 1) {
-    $errors[] = "You must agree to the consent statement.";
+if (!in_array($appointmentTime, CLINIC_TIME_SLOTS, true)) {
+    $errors[] = "Please select a valid preferred time slot.";
 }
 
-$dateObj = DateTime::createFromFormat("Y-m-d", $apptDate);
-if (!$dateObj || $dateObj->format("Y-m-d") !== $apptDate) {
-    $errors[] = "Please choose a valid appointment date.";
+$dateObj = DateTime::createFromFormat("Y-m-d", $appointmentDate);
+if (!$dateObj || $dateObj->format("Y-m-d") !== $appointmentDate) {
+    $errors[] = "Please select a valid appointment date.";
 } else {
-    if ($dateObj < new DateTime("today")) {
+    $dateObj->setTime(0, 0, 0);
+    $todayObj = new DateTime("today");
+    $todayObj->setTime(0, 0, 0);
+
+    $maxYear = (int)date("Y") + 1;
+    $maxDate = DateTime::createFromFormat("Y-m-d", $maxYear . "-12-31");
+    $maxDate->setTime(0, 0, 0);
+
+    if ($dateObj < $todayObj) {
         $errors[] = "Appointment date cannot be in the past.";
     }
-    // Clinic is closed on Thursdays (N = 4)
-    if ($dateObj->format("N") == 4) {
-        $errors[] = "The clinic is closed on Thursdays. Please choose another day.";
+    if ($dateObj > $maxDate) {
+        $errors[] = "Appointments can only be booked up to December 31, {$maxYear}.";
+    }
+    if ((int)$dateObj->format("N") === 4) {
+        $errors[] = "Cebanico Dental Clinic is closed on Thursdays.";
     }
 }
 
-// ---------- 3. Save to BOTH tables (all-or-nothing) ----------
-$success       = false;
-$appointmentId = 0;
-$dayOfWeek     = "";
+if ($consent !== 1) {
+    $errors[] = "You must agree to the contact consent checkbox.";
+}
 
 if (empty($errors)) {
-    $dayOfWeek = $dateObj->format("l");
-
-    try {
-        $conn->begin_transaction();
-
-        // TABLE 1: everything the user typed in
-        $stmt1 = $conn->prepare(
-            "INSERT INTO appointment_requests
-                (full_name, email, contact_number, service, appointment_date, consent)
-             VALUES (?, ?, ?, ?, ?, ?)"
-        );
-        $stmt1->bind_param("sssssi", $fullName, $email, $contact, $service, $apptDate, $consent);
-        $stmt1->execute();
-        $requestId = $conn->insert_id;
-        $stmt1->close();
-
-        // TABLE 2: arranged per appointment, linked using request_id
-        $stmt2 = $conn->prepare(
-            "INSERT INTO appointments
-                (request_id, appointment_date, day_of_week, service, status)
-             VALUES (?, ?, ?, ?, 'Pending')"
-        );
-        $stmt2->bind_param("isss", $requestId, $apptDate, $dayOfWeek, $service);
-        $stmt2->execute();
-        $appointmentId = $conn->insert_id;
-        $stmt2->close();
-
-        $conn->commit();
-        $success = true;
-
-    } catch (mysqli_sql_exception $e) {
-        $conn->rollback();
-        error_log("Appointment save failed: " . $e->getMessage());
-        $errors[] = "Something went wrong while saving your request. Please try again.";
+    ensureBookingSchema($conn);
+    // Only active (Pending/Confirmed) bookings hold a slot; cancelled slots are free to book again
+    if (isSlotTaken($conn, $appointmentDate, $appointmentTime)) {
+        $errors[] = "The {$appointmentTime} slot on that day is already booked. Please choose another open time.";
     }
 }
 
-$conn->close();
+if (!empty($errors)) {
+    $_SESSION["booking_errors"] = $errors;
+    header("Location: appointment.php");
+    exit;
+}
 
-// Display helpers
-$prettyDate = $success ? $dateObj->format("l, F j, Y") : "";
-$refNumber  = $success ? "CDC-" . str_pad((string)$appointmentId, 4, "0", STR_PAD_LEFT) : "";
-?>
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title><?php echo $success ? "Request Received" : "Request Not Sent"; ?> | Cebanico Dental Clinic</title>
+$dayOfWeek        = $dateObj->format("l");
+$prettyDate       = $dateObj->format("l, F j, Y");
+$verificationCode = (string)random_int(100000, 999999);
+$timeParam        = $appointmentTime;
 
-    <link rel="icon" type="image/png" href="Images/Faviconlogo.png">
+$hasReqTime      = tableHasColumn($conn, "appointment_requests", "appointment_time");
+$hasReqConsGiven = tableHasColumn($conn, "appointment_requests", "consent_given");
+$hasReqCons      = tableHasColumn($conn, "appointment_requests", "consent");
 
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Poppins:wght@500;600;700;800&display=swap" rel="stylesheet">
+$hasApptFullName = tableHasColumn($conn, "appointments", "full_name");
+$hasApptTime     = tableHasColumn($conn, "appointments", "appointment_time");
+$hasVerifCode    = tableHasColumn($conn, "appointments", "verification_code");
+$hasIsVerif      = tableHasColumn($conn, "appointments", "is_verified");
 
-    <script>
-        // Prevent flash of wrong theme
-        if (localStorage.getItem('theme') === 'dark') {
-            document.documentElement.setAttribute('data-theme', 'dark');
+$conn->begin_transaction();
+
+try {
+    if ($hasReqTime && $hasReqConsGiven && $hasReqCons) {
+        $reqStmt = $conn->prepare(
+            "INSERT INTO appointment_requests (full_name, email, contact_number, service, appointment_date, appointment_time, consent_given, consent)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+        );
+        if (!$reqStmt) {
+            throw new Exception("Prepare failed (requests): " . $conn->error);
         }
-    </script>
-    <link rel="stylesheet" href="styles.css?v=21">
-    <link rel="stylesheet" href="appointment.css?v=21">
-    <link rel="stylesheet" href="process-appointment.css?v=1">
-</head>
-<body>
+        $reqStmt->bind_param("ssssssii", $fullName, $email, $contactNumber, $service, $appointmentDate, $timeParam, $consent, $consent);
+    } elseif ($hasReqTime && $hasReqConsGiven) {
+        $reqStmt = $conn->prepare(
+            "INSERT INTO appointment_requests (full_name, email, contact_number, service, appointment_date, appointment_time, consent_given)
+             VALUES (?, ?, ?, ?, ?, ?, ?)"
+        );
+        if (!$reqStmt) {
+            throw new Exception("Prepare failed (requests): " . $conn->error);
+        }
+        $reqStmt->bind_param("ssssssi", $fullName, $email, $contactNumber, $service, $appointmentDate, $timeParam, $consent);
+    } elseif ($hasReqTime) {
+        $reqStmt = $conn->prepare(
+            "INSERT INTO appointment_requests (full_name, email, contact_number, service, appointment_date, appointment_time)
+             VALUES (?, ?, ?, ?, ?, ?)"
+        );
+        if (!$reqStmt) {
+            throw new Exception("Prepare failed (requests): " . $conn->error);
+        }
+        $reqStmt->bind_param("ssssss", $fullName, $email, $contactNumber, $service, $appointmentDate, $timeParam);
+    } elseif ($hasReqCons) {
+        $reqStmt = $conn->prepare(
+            "INSERT INTO appointment_requests (full_name, email, contact_number, service, appointment_date, consent)
+             VALUES (?, ?, ?, ?, ?, ?)"
+        );
+        if (!$reqStmt) {
+            throw new Exception("Prepare failed (requests): " . $conn->error);
+        }
+        $reqStmt->bind_param("sssssi", $fullName, $email, $contactNumber, $service, $appointmentDate, $consent);
+    } else {
+        $reqStmt = $conn->prepare(
+            "INSERT INTO appointment_requests (full_name, email, contact_number, service, appointment_date)
+             VALUES (?, ?, ?, ?, ?)"
+        );
+        if (!$reqStmt) {
+            throw new Exception("Prepare failed (requests): " . $conn->error);
+        }
+        $reqStmt->bind_param("sssss", $fullName, $email, $contactNumber, $service, $appointmentDate);
+    }
 
-    <header class="floating-header">
-        <nav>
-            <a href="index.php" class="logo">
-                <img src="Images/PRIMARY-LOGO.png" alt="Cebanico Dental Clinic Logo" class="main-nav-logo">
-            </a>
+    if (!$reqStmt->execute()) {
+        throw new Exception("Failed to save appointment request: " . $reqStmt->error);
+    }
+    $requestId = (int)$conn->insert_id;
+    $reqStmt->close();
 
-            <div class="nav-right">
-                <ul class="nav-links" id="navLinks">
-                    <li><a href="index.php#home">Home</a></li>
-                    <li><a href="index.php#services">Services</a></li>
-                    <li><a href="aboutus.php">About</a></li>
-                    <li><a href="appointment.php" class="nav-contact-btn active">Book Appointment</a></li>
-                </ul>
+    if ($hasApptFullName && $hasApptTime && $hasVerifCode && $hasIsVerif) {
+        $apptStmt = $conn->prepare(
+            "INSERT INTO appointments (request_id, full_name, appointment_date, appointment_time, day_of_week, service, verification_code, is_verified, status)
+             VALUES (?, ?, ?, ?, ?, ?, ?, 0, 'Pending')"
+        );
+        if (!$apptStmt) {
+            throw new Exception("Prepare failed (appointments): " . $conn->error);
+        }
+        $apptStmt->bind_param("issssss", $requestId, $fullName, $appointmentDate, $timeParam, $dayOfWeek, $service, $verificationCode);
+    } elseif ($hasApptTime && $hasVerifCode && $hasIsVerif) {
+        $apptStmt = $conn->prepare(
+            "INSERT INTO appointments (request_id, appointment_date, appointment_time, day_of_week, service, verification_code, is_verified, status)
+             VALUES (?, ?, ?, ?, ?, ?, 0, 'Pending')"
+        );
+        if (!$apptStmt) {
+            throw new Exception("Prepare failed (appointments): " . $conn->error);
+        }
+        $apptStmt->bind_param("isssss", $requestId, $appointmentDate, $timeParam, $dayOfWeek, $service, $verificationCode);
+    } elseif ($hasVerifCode && $hasIsVerif) {
+        $apptStmt = $conn->prepare(
+            "INSERT INTO appointments (request_id, appointment_date, day_of_week, service, verification_code, is_verified, status)
+             VALUES (?, ?, ?, ?, ?, 0, 'Pending')"
+        );
+        if (!$apptStmt) {
+            throw new Exception("Prepare failed (appointments): " . $conn->error);
+        }
+        $apptStmt->bind_param("issss", $requestId, $appointmentDate, $dayOfWeek, $service, $verificationCode);
+    } else {
+        $apptStmt = $conn->prepare(
+            "INSERT INTO appointments (request_id, appointment_date, day_of_week, service, status)
+             VALUES (?, ?, ?, ?, 'Pending')"
+        );
+        if (!$apptStmt) {
+            throw new Exception("Prepare failed (appointments): " . $conn->error);
+        }
+        $apptStmt->bind_param("isss", $requestId, $appointmentDate, $dayOfWeek, $service);
+    }
 
-                <div class="theme-toggle" id="themeToggle" aria-label="Toggle Dark Mode" title="Toggle Theme">
-                    <svg class="sun-icon" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
-                    <svg class="moon-icon" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
-                </div>
+    if (!$apptStmt->execute()) {
+        throw new Exception("Failed to schedule appointment: " . $apptStmt->error);
+    }
+    $appointmentId = (int)$conn->insert_id;
+    $apptStmt->close();
 
-                <div class="hamburger" id="hamburger">
-                    <span></span>
-                    <span></span>
-                    <span></span>
-                </div>
-            </div>
-        </nav>
-    </header>
+    $conn->commit();
 
-    <main class="appointment-hero result-hero">
-        <div class="slide-overlay-gradient"></div>
-        <img src="Images/OutsideClinic.png" alt="Clinic Background" class="appointment-bg-img">
-        <div class="result-glow"></div>
+    $refNumber = "CDC-" . str_pad((string)$appointmentId, 4, "0", STR_PAD_LEFT);
 
-        <div class="result-layout">
+    sendAppointmentWebhook($webhookUrl, [
+        "event_type"        => "appointment_created",
+        "clinic_name"       => "Cebanico Dental Clinic",
+        "reference_number"  => $refNumber,
+        "appointment_id"    => $appointmentId,
+        "request_id"        => $requestId,
+        "full_name"         => $fullName,
+        "email"             => $email,
+        "to_email"          => $email,
+        "contact_number"    => $contactNumber,
+        "service"           => $service,
+        "appointment_date"  => $appointmentDate,
+        "appointment_time"  => $timeParam,
+        "pretty_date"       => $prettyDate,
+        "day_of_week"       => $dayOfWeek,
+        "verification_code" => $verificationCode,
+        "status"            => "Pending"
+    ]);
 
-        <?php if ($success) { ?>
-
-            <!-- ================= SUCCESS ================= -->
-            <div class="result-card is-success">
-
-                <div class="confetti" aria-hidden="true">
-                    <span></span><span></span><span></span><span></span>
-                    <span></span><span></span><span></span>
-                </div>
-
-                <div class="result-icon success">
-                    <svg viewBox="0 0 24 24" aria-hidden="true">
-                        <path class="draw" d="M5 13l4 4L19 7"></path>
-                    </svg>
-                </div>
-
-                <span class="status-badge success fade-up delay-1">Request Received</span>
-
-                <h1 class="fade-up delay-2">
-                    Thank you, <span class="hero-highlight"><?php echo htmlspecialchars($fullName); ?></span>!
-                </h1>
-
-                <p class="result-sub fade-up delay-3">
-                    We have received your appointment request. We will confirm your slot by call or email.
-                </p>
-
-                <ul class="details-list">
-                    <li>
-                        <span class="label">Reference No.</span>
-                        <span class="value ref"><?php echo htmlspecialchars($refNumber); ?></span>
-                    </li>
-                    <li>
-                        <span class="label">Service</span>
-                        <span class="value"><?php echo htmlspecialchars($service); ?></span>
-                    </li>
-                    <li>
-                        <span class="label">Date</span>
-                        <span class="value"><?php echo htmlspecialchars($prettyDate); ?></span>
-                    </li>
-                    <li>
-                        <span class="label">Status</span>
-                        <span class="value pending">Pending confirmation</span>
-                    </li>
-                </ul>
-
-                <div class="result-actions fade-up delay-6">
-                    <a href="index.php" class="btn btn-primary">Back to Home</a>
-                    <a href="appointment.php" class="btn btn-secondary">Book Another</a>
-                </div>
-            </div>
-
-        <?php } else { ?>
-
-            <!-- ================= ERROR ================= -->
-            <div class="result-card is-error">
-
-                <div class="result-icon error">
-                    <svg viewBox="0 0 24 24" aria-hidden="true">
-                        <path class="draw"   d="M6 6l12 12"></path>
-                        <path class="draw-2" d="M18 6L6 18"></path>
-                    </svg>
-                </div>
-
-                <span class="status-badge error fade-up delay-1">Request Not Sent</span>
-
-                <h1 class="fade-up delay-2">We could not process your request</h1>
-
-                <p class="result-sub fade-up delay-3">
-                    Please check the details below and try again.
-                </p>
-
-                <ul class="error-list">
-                    <?php foreach ($errors as $err) { ?>
-                        <li><?php echo htmlspecialchars($err); ?></li>
-                    <?php } ?>
-                </ul>
-
-                <div class="result-actions fade-up delay-6">
-                    <a href="appointment.php" class="btn btn-danger">Go Back to the Form</a>
-                    <a href="index.php" class="btn btn-secondary">Back to Home</a>
-                </div>
-            </div>
-
-        <?php } ?>
-
-        </div>
-    </main>
-
-    <script src="index.js?v=21"></script>
-</body>
-</html>
+    $conn->close();
+    header("Location: verify-code.php?ref=" . urlencode($refNumber) . "&sent=1");
+    exit;
+} catch (Throwable $e) {
+    $conn->rollback();
+    $conn->close();
+    $_SESSION["booking_errors"] = [$e->getMessage()];
+    header("Location: appointment.php");
+    exit;
+}
