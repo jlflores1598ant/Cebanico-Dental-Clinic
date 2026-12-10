@@ -1,5 +1,9 @@
 <?php
 date_default_timezone_set("Asia/Manila");
+require_once "booking-helpers.php";
+
+// Pages with patient details or codes must not be served from the browser cache
+sendNoCacheHeaders();
 require_once "db_connect.php";
 
 $refInput   = strtoupper(trim($_GET["ref"] ?? $_POST["referenceNumber"] ?? ""));

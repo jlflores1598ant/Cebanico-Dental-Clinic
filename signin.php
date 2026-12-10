@@ -3,6 +3,10 @@ session_start();
 date_default_timezone_set("Asia/Manila");
 mysqli_report(MYSQLI_REPORT_OFF);
 require_once "db_connect.php";
+require_once "booking-helpers.php";
+
+// Never cache the sign-in page: pressing Back must not bring back entered credentials or codes
+sendNoCacheHeaders();
 
 // Dedicated Make.com webhook for sign-up / sign-in email verification (cdcsignotp)
 $webhookUrl = "https://hook.eu1.make.com/8oz77ln3g5se1qm4lmdy75lui0tc93fp";
@@ -10,6 +14,13 @@ $webhookUrl = "https://hook.eu1.make.com/8oz77ln3g5se1qm4lmdy75lui0tc93fp";
 // Dynamic self-target so this works whether saved as signin.php or signup.php
 $currentPage = htmlspecialchars(basename($_SERVER["PHP_SELF"]));
 $isSignedIn  = isset($_SESSION["patient"]) && is_array($_SESSION["patient"]) && !empty($_SESSION["patient"]["email"]);
+
+// Already signed in: never show the sign-in page again (e.g. via the Back button).
+// Use "Switch account" (profile.php?logout=1) to sign in as someone else.
+if ($isSignedIn && $_SERVER["REQUEST_METHOD"] !== "POST") {
+    header("Location: appointment.php");
+    exit;
+}
 
 function tableExists(mysqli $conn, string $table): bool
 {
@@ -315,6 +326,12 @@ $popupAlert = null;
 $infoNotice = "";
 $otpStep    = isset($_SESSION["pending_signup_otp"]) && is_array($_SESSION["pending_signup_otp"]);
 
+// One-time notice carried across the redirect after (re)sending a code
+if (isset($_SESSION["signin_notice"])) {
+    $infoNotice = (string)$_SESSION["signin_notice"];
+    unset($_SESSION["signin_notice"]);
+}
+
 // Build map of registered email => username for instant pop-up feedback
 $registeredEmailMap = [];
 if (ensurePatientsTable($conn)) {
@@ -403,7 +420,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 $_SESSION["pending_signup_otp"]["otp"]        = $newCode;
                 $_SESSION["pending_signup_otp"]["expires_at"] = time() + 600;
                 $_SESSION["pending_signup_otp"]["last_sent"]  = time();
-                $infoNotice = "A new 6-digit verification code has been sent to " . $pending["email"] . ".";
+                $_SESSION["signin_notice"] = "A new 6-digit verification code has been sent to " . $pending["email"] . ".";
+                header("Location: " . $currentPage);
+                exit;
             } else {
                 $errors[] = "Could not resend the verification email right now. Please try again shortly.";
             }
@@ -451,7 +470,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                     "contact_number" => $regResult["patient"]["contact_number"],
                     "verified_at"    => time()
                 ];
-                unset($_SESSION["pending_signup_otp"]);
+                unset($_SESSION["pending_signup_otp"], $_SESSION["signin_notice"]);
+                session_regenerate_id(true);
                 header("Location: appointment.php");
                 exit;
             }
@@ -534,7 +554,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                     "expires_at" => time() + 600,
                     "last_sent"  => time()
                 ];
-                $otpStep = true;
+                // Redirect so the entered details aren't kept in a re-submittable history entry
+                header("Location: " . $currentPage);
+                exit;
             } else {
                 $errors[] = "Unable to send verification code to your email right now. Please try again.";
             }
@@ -564,8 +586,8 @@ if (isset($conn) && $conn instanceof mysqli) {
             document.documentElement.setAttribute('data-theme', 'dark');
         }
     </script>
-    <link rel="stylesheet" href="styles.css?v=40">
-    <link rel="stylesheet" href="appointment.css?v=40">
+    <link rel="stylesheet" href="styles.css?v=41">
+    <link rel="stylesheet" href="appointment.css?v=41">
 </head>
 <body>
 
@@ -821,7 +843,7 @@ if (isset($conn) && $conn instanceof mysqli) {
         </svg>
     </button>
 
-    <script src="index.js?v=40"></script>
+    <script src="index.js?v=41"></script>
     <script>
         document.addEventListener("DOMContentLoaded", () => {
             const registeredEmails = <?php echo json_encode($registeredEmailMap, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;

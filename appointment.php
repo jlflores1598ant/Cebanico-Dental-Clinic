@@ -1,9 +1,14 @@
 <?php
 session_start();
 date_default_timezone_set("Asia/Manila");
+mysqli_report(MYSQLI_REPORT_OFF);
+require_once "booking-helpers.php";
+
+// Never cache this page so Back after logging out can't show it again
+sendNoCacheHeaders();
 
 // Require patient sign-in before accessing the booking form
-if (!isset($_SESSION["patient"]) || !is_array($_SESSION["patient"])) {
+if (!isset($_SESSION["patient"]) || !is_array($_SESSION["patient"]) || empty($_SESSION["patient"]["email"])) {
     header("Location: signin.php");
     exit;
 }
@@ -25,20 +30,17 @@ if (isset($_SESSION["verification_complete"]) && is_array($_SESSION["verificatio
     unset($_SESSION["verification_complete"]);
 }
 
-// Define our services array for the dropdown options
-$services = [
-    "Consultation",
-    "Oral Prophylaxis (Cleaning)",
-    "Tooth Extraction (Bunot)",
-    "Tooth Restoration (Pasta)",
-    "Dentures (Pustiso)",
-    "Teeth Whitening",
-    "Braces Installation",
-    "Braces Adjustment",
-    "EMAX Crown",
-    "Root Canal Treatment",
-    "Fixed Bridge - Tooth Preparation"
-];
+$services  = CLINIC_SERVICES;
+$timeSlots = CLINIC_TIME_SLOTS;
+
+// Active bookings per date, so taken time slots show as Booked (cancelled ones are open again)
+$bookedSlots = [];
+require_once "db_connect.php";
+if (isset($conn) && $conn instanceof mysqli && !$conn->connect_errno) {
+    ensureBookingSchema($conn);
+    $bookedSlots = getBookedSlotsMap($conn);
+    $conn->close();
+}
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -58,8 +60,8 @@ $services = [
             document.documentElement.setAttribute('data-theme', 'dark');
         }
     </script>
-    <link rel="stylesheet" href="styles.css?v=37">
-    <link rel="stylesheet" href="appointment.css?v=37">
+    <link rel="stylesheet" href="styles.css?v=38">
+    <link rel="stylesheet" href="appointment.css?v=38">
 </head>
 <body>
 
@@ -161,7 +163,7 @@ $services = [
                 <p>Tell us what you need and when. We will confirm your slot by call or email.</p>
                 
                 <div class="appointment-hours-note">
-                    <p><strong>Signed in as:</strong> <?php echo htmlspecialchars($patientSession["username"] ?? ""); ?> (<?php echo htmlspecialchars($patientSession["email"] ?? ""); ?>) &mdash; <a href="signin.php" style="color: #38bdf8; text-decoration: underline;">Switch account</a></p>
+                    <p><strong>Signed in as:</strong> <?php echo htmlspecialchars($patientSession["username"] ?? ""); ?> (<?php echo htmlspecialchars($patientSession["email"] ?? ""); ?>) &mdash; <a href="profile.php?logout=1" style="color: #38bdf8; text-decoration: underline;">Switch account</a></p>
                     <p><strong>Open Mon, Tue, Wed, Sat, Sun:</strong> 10AM – 6PM</p>
                     <p><strong>Friday:</strong> by appointment only</p>
                     <p><strong>Thursday:</strong> closed</p>
@@ -187,7 +189,7 @@ $services = [
 
             <!-- Right Form Container -->
             <div class="appointment-form-wrapper">
-                <form class="appointment-form glass-card" action="process-appointment.php" method="POST" novalidate>
+                <form class="appointment-form glass-card" action="process-appointment.php" method="POST" autocomplete="off" novalidate>
                     
                     <?php if (!empty($bookingErrors)) { ?>
                         <div class="verify-error-banner" role="alert">
@@ -197,32 +199,23 @@ $services = [
                         </div>
                     <?php } ?>
 
+                    <!-- Patient name, email and contact come from the signed-in account -->
                     <div class="form-group">
-                        <label for="fullName">Full name</label>
-                        <input type="text" id="fullName" name="fullName" placeholder="Juan Dela Cruz" value="<?php echo htmlspecialchars($patientSession["username"] ?? ""); ?>" autocomplete="name" required>
-                    </div>
-
-                    <div class="form-group">
-                        <label for="email">Email</label>
-                        <input type="email" id="email" name="email" placeholder="name@example.com" value="<?php echo htmlspecialchars($patientSession["email"] ?? ""); ?>" autocomplete="email" required>
-                    </div>
-
-                    <div class="form-group">
-                        <label for="contactNumber">Contact number</label>
-                        <input type="tel" id="contactNumber" name="contactNumber" placeholder="09171234567" value="<?php echo htmlspecialchars($patientSession["contact_number"] ?? ""); ?>" inputmode="numeric" maxlength="11" autocomplete="tel" required>
+                        <div class="services-header">
+                            <label>Services to book (choose one or more)</label>
+                            <span id="selectedServiceCount" class="services-count-badge">0 selected</span>
+                        </div>
+                        <div class="services-grid" id="servicesGrid">
+                            <?php foreach ($services as $srv) { ?>
+                                <label class="service-tile">
+                                    <input type="checkbox" name="service[]" value="<?php echo htmlspecialchars($srv); ?>">
+                                    <span><?php echo htmlspecialchars($srv); ?></span>
+                                </label>
+                            <?php } ?>
+                        </div>
                     </div>
 
                     <div class="form-row">
-                        <div class="form-group half-width">
-                            <label for="service">Type of service</label>
-                            <select id="service" name="service" required>
-                                <option value="" disabled selected>Select a service</option>
-                                <?php foreach ($services as $srv) { ?>
-                                    <option value="<?php echo htmlspecialchars($srv); ?>"><?php echo htmlspecialchars($srv); ?></option>
-                                <?php } ?>
-                            </select>
-                        </div>
-
                         <div class="form-group half-width">
                             <label for="appointmentDateDisplay">Day of appointment</label>
                             <div class="custom-date-picker" id="customDatePicker">
@@ -264,6 +257,13 @@ $services = [
                                     </div>
                                 </div>
                             </div>
+                        </div>
+
+                        <div class="form-group half-width">
+                            <label for="appointmentTime">Preferred time</label>
+                            <select id="appointmentTime" name="appointmentTime" required disabled>
+                                <option value="">Select a date first</option>
+                            </select>
                         </div>
                     </div>
 
@@ -355,8 +355,12 @@ $services = [
         </svg>
     </button>
 
-    <script src="index.js?v=37"></script>
-    <script src="appointment.js?v=37"></script>
+    <script src="index.js?v=38"></script>
+    <script>
+        window.CLINIC_TIME_SLOTS = <?php echo json_encode($timeSlots); ?>;
+        window.BOOKED_SLOTS = <?php echo json_encode((object)$bookedSlots, JSON_HEX_TAG | JSON_HEX_AMP); ?>;
+    </script>
+    <script src="appointment.js?v=38"></script>
     <script>
         (function () {
             const modal = document.getElementById('verificationCompleteModal');

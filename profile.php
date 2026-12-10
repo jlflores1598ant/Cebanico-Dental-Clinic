@@ -1,6 +1,10 @@
 <?php
 session_start();
 date_default_timezone_set("Asia/Manila");
+require_once "booking-helpers.php";
+
+// Pages with patient details or codes must not be served from the browser cache
+sendNoCacheHeaders();
 require_once "db_connect.php";
 
 // Handle Log Out
@@ -9,8 +13,10 @@ if ((isset($_GET["logout"]) && $_GET["logout"] === "1") || ($_SERVER["REQUEST_ME
         $_SESSION["patient"],
         $_SESSION["pending_signup_otp"],
         $_SESSION["verified_booking"],
-        $_SESSION["verification_complete"]
+        $_SESSION["verification_complete"],
+        $_SESSION["signin_notice"]
     );
+    session_regenerate_id(true);
     header("Location: signin.php");
     exit;
 }
@@ -442,7 +448,7 @@ if (isset($conn) && $conn instanceof mysqli) {
                     <p>
                         Signed in as: <?php echo htmlspecialchars($patientName !== "" ? $patientName : "Patient"); ?>
                         (<?php echo htmlspecialchars($patientEmail); ?>) &mdash;
-                        <a href="signin.php" class="inline-sky-link">Switch account</a>
+                        <a href="profile.php?logout=1" class="inline-sky-link">Switch account</a>
                     </p>
                     <p>Open Mon, Tue, Wed, Sat, Sun: 10AM &ndash; 6PM</p>
                     <p>Friday: by appointment only</p>
