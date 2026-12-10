@@ -1,6 +1,23 @@
 /* =========================
    Unified Global Script
 ========================= */
+
+// Back/Forward protection: if the browser restores a page from its memory cache,
+// reload it so the server re-checks the session (logged-out users get sent to sign-in),
+// and clear any typed credentials or verification codes.
+window.addEventListener("pageshow", (event) => {
+    if (event.persisted) {
+        window.location.reload();
+        return;
+    }
+    document.querySelectorAll('form[autocomplete="off"] input').forEach((input) => {
+        const type = (input.type || "").toLowerCase();
+        if (["hidden", "checkbox", "radio", "submit", "button"].includes(type)) return;
+        // Keep values the server re-rendered (e.g. after a validation error)
+        input.value = input.defaultValue;
+    });
+});
+
 document.addEventListener("DOMContentLoaded", () => {
     
     // 0. Dark Mode Toggle System

@@ -1,6 +1,10 @@
 <?php
 session_start();
 date_default_timezone_set("Asia/Manila");
+require_once "booking-helpers.php";
+
+// Pages with patient details or codes must not be served from the browser cache
+sendNoCacheHeaders();
 require_once "db_connect.php";
 
 // Hook for booking appointment verification

@@ -1,10 +1,14 @@
 document.addEventListener("DOMContentLoaded", () => {
     const form = document.querySelector('.appointment-form');
-    const fullNameInput = document.getElementById('fullName');
-    const emailInput = document.getElementById('email');
-    const contactNumberInput = document.getElementById('contactNumber');
-    const serviceSelect = document.getElementById('service');
+    const serviceCheckboxes = Array.from(document.querySelectorAll('input[name="service[]"]'));
+    const servicesGrid = document.getElementById('servicesGrid');
+    const selectedServiceCount = document.getElementById('selectedServiceCount');
+    const timeSelect = document.getElementById('appointmentTime');
     const consentCheckbox = document.getElementById('consent');
+
+    // Fixed clinic schedule + slots already held by active (non-cancelled) bookings
+    const clinicTimeSlots = Array.isArray(window.CLINIC_TIME_SLOTS) ? window.CLINIC_TIME_SLOTS : [];
+    const bookedSlots = window.BOOKED_SLOTS || {};
 
     // Custom Calendar Elements
     const customDatePicker = document.getElementById('customDatePicker');
@@ -190,6 +194,7 @@ document.addEventListener("DOMContentLoaded", () => {
                         dateDisplayText.textContent = formatDisplayDate(viewYear, viewMonth, day);
                         dateDisplayText.classList.remove('date-placeholder');
                     }
+                    renderTimeSlots(cellIso);
                     closeCalendar();
                 });
             }
@@ -293,149 +298,97 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     // ========================================================
-    // Field Input Restrictions & Pop-up Warnings
+    // Preferred Time: fixed slots per day. A cancelled booking's slot shows
+    // as Open again; other patients keep their own times (nothing moves up).
     // ========================================================
-    if (form && fullNameInput && emailInput && contactNumberInput) {
+    function renderTimeSlots(dateIso) {
+        if (!timeSelect) return;
 
-        // 1. Full Name Field: Only allow letters and spaces
-        fullNameInput.addEventListener('input', function () {
-            const raw = this.value;
-            if (/[0-9]/.test(raw)) {
-                showRestrictionPopup(
-                    "You cannot type numbers in this field. Please input your name.",
-                    this,
-                    "Full Name Restriction"
-                );
-            } else if (/[^A-Za-z\s]/.test(raw)) {
-                showRestrictionPopup(
-                    "Special characters are not allowed in this field. Please input your name using letters only.",
-                    this,
-                    "Full Name Restriction"
-                );
+        const previous = timeSelect.value;
+        const taken = new Set(bookedSlots[dateIso] || []);
+        timeSelect.innerHTML = '';
+
+        const placeholder = document.createElement('option');
+        placeholder.value = '';
+        placeholder.textContent = dateIso ? 'Select open time slot' : 'Select a date first';
+        timeSelect.appendChild(placeholder);
+
+        if (!dateIso) {
+            timeSelect.disabled = true;
+            return;
+        }
+
+        // Hide slots that already passed when booking for today
+        const nowTime = new Date();
+        const isToday = dateIso === formatIsoDate(nowTime.getFullYear(), nowTime.getMonth(), nowTime.getDate());
+
+        clinicTimeSlots.forEach((slot) => {
+            const opt = document.createElement('option');
+            opt.value = slot;
+
+            const match = /^(\d{1,2}):(\d{2})\s*(AM|PM)$/i.exec(slot);
+            let hasPassed = false;
+            if (isToday && match) {
+                let hour = Number(match[1]) % 12;
+                if (match[3].toUpperCase() === 'PM') hour += 12;
+                hasPassed = (hour * 60 + Number(match[2])) <= (nowTime.getHours() * 60 + nowTime.getMinutes());
             }
-            this.value = raw.replace(/[^A-Za-z\s]/g, '');
+
+            if (taken.has(slot)) {
+                opt.disabled = true;
+                opt.textContent = `${slot} — Booked`;
+            } else if (hasPassed) {
+                opt.disabled = true;
+                opt.textContent = `${slot} — Unavailable`;
+            } else {
+                opt.textContent = `${slot} — Open`;
+                if (slot === previous) opt.selected = true;
+            }
+            timeSelect.appendChild(opt);
         });
 
-        // 2. Email Field: Only allow letters, numbers, @, _, ., and -
-        emailInput.addEventListener('input', function () {
-            const raw = this.value;
-            if (/\s/.test(raw)) {
-                showRestrictionPopup(
-                    "Spaces are not allowed in the email field. Please input a valid email address.",
-                    this,
-                    "Email Restriction"
-                );
-            } else if (/[^A-Za-z0-9@_.-]/.test(raw)) {
-                showRestrictionPopup(
-                    "Special characters like that are not allowed in the email field.",
-                    this,
-                    "Email Restriction"
-                );
-            }
-            this.value = raw.replace(/[^A-Za-z0-9@_.-]/g, '');
+        timeSelect.disabled = false;
+    }
+
+    // ========================================================
+    // Services: one or more, with a live "selected" counter
+    // ========================================================
+    function updateSelectedServiceCount() {
+        if (!selectedServiceCount) return;
+        const count = serviceCheckboxes.filter((cb) => cb.checked).length;
+        selectedServiceCount.textContent = `${count} selected`;
+        serviceCheckboxes.forEach((cb) => {
+            const tile = cb.closest('.service-tile');
+            if (tile) tile.classList.toggle('is-checked', cb.checked);
         });
+    }
 
-        // 3. Contact Number Field: Must start with 09, numbers only, 11 digits max
-        contactNumberInput.addEventListener('input', function () {
-            const raw = this.value;
+    if (servicesGrid) {
+        servicesGrid.addEventListener('change', updateSelectedServiceCount);
+    }
 
-            if (/[A-Za-z]/.test(raw)) {
-                showRestrictionPopup(
-                    "You cannot type letters in the contact number field. Please enter numbers only.",
-                    this,
-                    "Contact Number Restriction"
-                );
-            } else if (/[^0-9]/.test(raw)) {
-                showRestrictionPopup(
-                    "Special characters and spaces are not allowed. Please enter numbers only.",
-                    this,
-                    "Contact Number Restriction"
-                );
-            }
+    // Start from a clean form every time the page is shown (including Back/Forward)
+    window.addEventListener('pageshow', () => {
+        if (form) form.reset();
+        if (hiddenDateInput) hiddenDateInput.value = '';
+        if (dateDisplayText) {
+            dateDisplayText.textContent = 'Select date';
+            dateDisplayText.classList.add('date-placeholder');
+        }
+        renderTimeSlots('');
+        updateSelectedServiceCount();
+    });
 
-            let digitsOnly = raw.replace(/[^0-9]/g, '');
-
-            // Convert pasted +639XXXXXXXXX into 09XXXXXXXXX automatically
-            if (digitsOnly.length === 12 && digitsOnly.startsWith('639')) {
-                digitsOnly = '0' + digitsOnly.slice(2);
-            }
-
-            // Block any starting digits other than 09
-            if (digitsOnly.length >= 1 && digitsOnly.charAt(0) !== '0') {
-                showRestrictionPopup(
-                    "Philippine mobile numbers must start with 09 (e.g., 09171234567).",
-                    this,
-                    "Contact Number Prefix Restriction"
-                );
-                digitsOnly = '';
-            } else if (digitsOnly.length >= 2 && digitsOnly.substring(0, 2) !== '09') {
-                showRestrictionPopup(
-                    "Philippine mobile numbers must start with 09 (e.g., 09171234567).",
-                    this,
-                    "Contact Number Prefix Restriction"
-                );
-                digitsOnly = '0';
-            }
-
-            // Enforce 11-digit limit
-            if (digitsOnly.length > 11) {
-                showRestrictionPopup(
-                    "Philippine mobile numbers must be 11 digits (e.g., 09171234567).",
-                    this,
-                    "Contact Number Limit"
-                );
-                digitsOnly = digitsOnly.slice(0, 11);
-            }
-
-            this.value = digitsOnly;
-        });
-
-        // 4. Form Submission Validation
+    // ========================================================
+    // Form Submission Validation
+    // ========================================================
+    if (form) {
         form.addEventListener('submit', function (e) {
-            if (fullNameInput.value.trim().length < 2) {
+            if (!serviceCheckboxes.some((cb) => cb.checked)) {
                 e.preventDefault();
-                fullNameInput.focus();
                 showRestrictionPopup(
-                    "Please input your full name (at least 2 letters).",
-                    fullNameInput,
-                    "Full Name Required"
-                );
-                return;
-            }
-
-            const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-            if (!emailPattern.test(emailInput.value.trim())) {
-                e.preventDefault();
-                emailInput.focus();
-                showRestrictionPopup(
-                    "Please enter a valid email address (e.g., name@example.com).",
-                    emailInput,
-                    "Invalid Email Address"
-                );
-                return;
-            }
-
-            if (!/^09[0-9]{9}$/.test(contactNumberInput.value)) {
-                e.preventDefault();
-                contactNumberInput.focus();
-                showRestrictionPopup(
-                    "Please enter a valid 11-digit Philippine mobile number starting with 09 (e.g., 09171234567).",
-                    contactNumberInput,
-                    "Invalid Contact Number"
-                );
-                return;
-            }
-
-            if (!serviceSelect) {
-                e.preventDefault();
-                return;
-            }
-            if (serviceSelect.value === "") {
-                e.preventDefault();
-                serviceSelect.focus();
-                showRestrictionPopup(
-                    "Please select the type of dental service you want to book.",
-                    serviceSelect,
+                    "Please select at least one dental service you want to book.",
+                    servicesGrid,
                     "Service Required"
                 );
                 return;
@@ -453,6 +406,17 @@ document.addEventListener("DOMContentLoaded", () => {
                     "Please select your preferred day of appointment.",
                     dateDisplayBtn,
                     "Appointment Date Required"
+                );
+                return;
+            }
+
+            if (timeSelect && timeSelect.value === "") {
+                e.preventDefault();
+                timeSelect.focus();
+                showRestrictionPopup(
+                    "Please select an open time slot for your appointment.",
+                    timeSelect,
+                    "Preferred Time Required"
                 );
                 return;
             }

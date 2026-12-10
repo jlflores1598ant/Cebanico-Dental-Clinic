@@ -3,12 +3,21 @@ session_start();
 date_default_timezone_set("Asia/Manila");
 mysqli_report(MYSQLI_REPORT_OFF);
 require_once "db_connect.php";
+require_once "booking-helpers.php";
+
+sendNoCacheHeaders();
 
 // Dedicated Make.com webhook for appointment creation, verification, updates, and cancellations
 $webhookUrl = "https://hook.eu1.make.com/2fclldv8qyafokwo62upwq3oxrwbusuk";
 
 if ($_SERVER["REQUEST_METHOD"] !== "POST") {
     header("Location: appointment.php");
+    exit;
+}
+
+// Bookings are only accepted from a signed-in patient; their details come from sign-up
+if (!isset($_SESSION["patient"]) || !is_array($_SESSION["patient"]) || empty($_SESSION["patient"]["email"])) {
+    header("Location: signin.php");
     exit;
 }
 
@@ -53,41 +62,31 @@ function sendAppointmentWebhook(string $webhookUrl, array $payload): void
     curl_close($ch);
 }
 
-$allowedServices = [
-    "Consultation",
-    "Oral Prophylaxis (Cleaning)",
-    "Tooth Extraction (Bunot)",
-    "Tooth Restoration (Pasta)",
-    "Dentures (Pustiso)",
-    "Teeth Whitening",
-    "Braces Installation",
-    "Braces Adjustment",
-    "EMAX Crown",
-    "Root Canal Treatment",
-    "Fixed Bridge - Tooth Preparation"
-];
-
-$fullName        = trim($_POST["fullName"] ?? "");
-$email           = strtolower(trim($_POST["email"] ?? ""));
-$contactNumber   = preg_replace("/[^0-9]/", "", trim($_POST["contactNumber"] ?? ""));
-$service         = trim($_POST["service"] ?? "");
-$appointmentDate = trim($_POST["appointmentDate"] ?? "");
-$appointmentTime = trim($_POST["appointmentTime"] ?? "");
+// Name, email and contact number are taken from the signed-in account (provided during sign-up),
+// so the booking form only asks for services and time.
+$patientSession   = $_SESSION["patient"];
+$fullName         = trim((string)($patientSession["username"] ?? ""));
+$email            = strtolower(trim((string)($patientSession["email"] ?? "")));
+$contactNumber    = preg_replace("/[^0-9]/", "", (string)($patientSession["contact_number"] ?? ""));
+$selectedServices = cleanSelectedServices($_POST["service"] ?? []);
+$service          = implode(", ", $selectedServices);
+$appointmentDate  = trim($_POST["appointmentDate"] ?? "");
+$appointmentTime  = trim($_POST["appointmentTime"] ?? "");
 $consent         = isset($_POST["consent"]) ? 1 : 0;
 
 $errors = [];
 
-if ($fullName === "" || !preg_match("/^[A-Za-z\s]{2,}$/", $fullName)) {
-    $errors[] = "Please enter a valid full name.";
-}
-if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-    $errors[] = "Please enter a valid email address.";
+if ($fullName === "" || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+    $errors[] = "Your account details are incomplete. Please sign in again.";
 }
 if (!preg_match("/^09[0-9]{9}$/", $contactNumber)) {
-    $errors[] = "Please enter a valid 11-digit Philippine mobile number starting with 09.";
+    $errors[] = "Your account has no valid contact number. Please update it in My Profile.";
 }
-if (!in_array($service, $allowedServices, true)) {
-    $errors[] = "Please select a valid dental service.";
+if (empty($selectedServices)) {
+    $errors[] = "Please select at least one dental service.";
+}
+if (!in_array($appointmentTime, CLINIC_TIME_SLOTS, true)) {
+    $errors[] = "Please select a valid preferred time slot.";
 }
 
 $dateObj = DateTime::createFromFormat("Y-m-d", $appointmentDate);
@@ -117,6 +116,14 @@ if ($consent !== 1) {
     $errors[] = "You must agree to the contact consent checkbox.";
 }
 
+if (empty($errors)) {
+    ensureBookingSchema($conn);
+    // Only active (Pending/Confirmed) bookings hold a slot; cancelled slots are free to book again
+    if (isSlotTaken($conn, $appointmentDate, $appointmentTime)) {
+        $errors[] = "The {$appointmentTime} slot on that day is already booked. Please choose another open time.";
+    }
+}
+
 if (!empty($errors)) {
     $_SESSION["booking_errors"] = $errors;
     header("Location: appointment.php");
@@ -126,7 +133,7 @@ if (!empty($errors)) {
 $dayOfWeek        = $dateObj->format("l");
 $prettyDate       = $dateObj->format("l, F j, Y");
 $verificationCode = (string)random_int(100000, 999999);
-$timeParam        = $appointmentTime !== "" ? $appointmentTime : "10:00 AM";
+$timeParam        = $appointmentTime;
 
 $hasReqTime      = tableHasColumn($conn, "appointment_requests", "appointment_time");
 $hasReqConsGiven = tableHasColumn($conn, "appointment_requests", "consent_given");

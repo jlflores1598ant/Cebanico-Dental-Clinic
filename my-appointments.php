@@ -3,6 +3,10 @@ session_start();
 date_default_timezone_set("Asia/Manila");
 mysqli_report(MYSQLI_REPORT_OFF);
 require_once "db_connect.php";
+require_once "booking-helpers.php";
+
+// Never cache this page so Back after logging out can't show patient data
+sendNoCacheHeaders();
 
 // Require active patient session
 if (!isset($_SESSION["patient"]) || !is_array($_SESSION["patient"]) || empty($_SESSION["patient"]["email"])) {
@@ -28,35 +32,15 @@ function tableHasColumn(mysqli $conn, string $table, string $column): bool
     return false;
 }
 
+ensureBookingSchema($conn);
+
 $hasApptTimeInAppts = tableHasColumn($conn, "appointments", "appointment_time");
 $hasApptTimeInReqs  = tableHasColumn($conn, "appointment_requests", "appointment_time");
 $hasFullNameInAppts = tableHasColumn($conn, "appointments", "full_name");
 $hasIsVerified      = tableHasColumn($conn, "appointments", "is_verified");
 
-$allowedServices = [
-    "Consultation",
-    "Oral Prophylaxis (Cleaning)",
-    "Tooth Extraction (Bunot)",
-    "Tooth Restoration (Pasta)",
-    "Dentures (Pustiso)",
-    "Teeth Whitening",
-    "Braces Installation",
-    "Braces Adjustment",
-    "EMAX Crown",
-    "Root Canal Treatment",
-    "Fixed Bridge - Tooth Preparation"
-];
-
-$allowedTimeSlots = [
-    "10:00 AM",
-    "11:00 AM",
-    "12:00 PM",
-    "1:00 PM",
-    "2:00 PM",
-    "3:00 PM",
-    "4:00 PM",
-    "5:00 PM"
-];
+$allowedServices  = CLINIC_SERVICES;
+$allowedTimeSlots = CLINIC_TIME_SLOTS;
 
 $successMsg = "";
 $errorMsg   = "";
@@ -118,15 +102,16 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             } elseif (!in_array($targetAppt["status"], ["Pending", "Confirmed"], true)) {
                 $errorMsg = "Only Pending or Confirmed appointments can be updated or cancelled.";
             } elseif ($action === "update_appointment") {
-                $newService = trim($_POST["service"] ?? "");
+                $newServices = cleanSelectedServices($_POST["service"] ?? []);
+                $newService  = implode(", ", $newServices);
                 $newDate    = trim($_POST["appointmentDate"] ?? "");
                 $newTime    = trim($_POST["appointmentTime"] ?? "");
                 $newContact = preg_replace("/[^0-9]/", "", trim($_POST["contactNumber"] ?? ""));
 
                 $validationErrors = [];
 
-                if (!in_array($newService, $allowedServices, true)) {
-                    $validationErrors[] = "Please select a valid dental service.";
+                if (empty($newServices)) {
+                    $validationErrors[] = "Please select at least one dental service.";
                 }
 
                 if (!preg_match("/^09[0-9]{9}$/", $newContact)) {
@@ -158,6 +143,13 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                     if ((int)$dateObj->format("N") === 4) {
                         $validationErrors[] = "Cebanico Dental Clinic is closed on Thursdays. Please choose another day.";
                     }
+                }
+
+                // The patient's own current slot doesn't count against them; any other active booking does
+                $checkTime = $newTime !== "" ? $newTime : trim((string)($targetAppt["appointment_time"] ?? ""));
+                if (empty($validationErrors) && $hasApptTimeInAppts && $checkTime !== ""
+                    && isSlotTaken($conn, $newDate, $checkTime, $appointmentId)) {
+                    $validationErrors[] = "The {$checkTime} slot on that day is already booked. Please choose another open time.";
                 }
 
                 if (!empty($validationErrors)) {
@@ -240,6 +232,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 }
                 $updatedRemarks = $existingRemarks !== "" ? ($existingRemarks . " | " . $cancelNote) : $cancelNote;
 
+                // Only this booking changes. Its exact slot becomes open again and every other
+                // patient keeps their own date and time (nobody is moved up).
                 $cancelStmt = $conn->prepare(
                     "UPDATE appointments
                      SET status = 'Cancelled', remarks = ?
@@ -248,7 +242,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 $cancelStmt->bind_param("si", $updatedRemarks, $appointmentId);
 
                 if ($cancelStmt->execute()) {
-                    $successMsg = "Appointment " . $refNumber . " has been cancelled.";
+                    $successMsg = "Appointment " . $refNumber . " has been cancelled. Its time slot is now open for booking.";
 
                     $cancelDateObj = DateTime::createFromFormat("Y-m-d", (string)$targetAppt["appointment_date"]);
                     triggerAppointmentWebhook($webhookUrl, [
@@ -304,6 +298,8 @@ if ($listStmt) {
     $listStmt->close();
 }
 
+$bookedSlots = getBookedSlotsMap($conn);
+
 if (isset($conn) && $conn instanceof mysqli) {
     $conn->close();
 }
@@ -326,8 +322,8 @@ if (isset($conn) && $conn instanceof mysqli) {
             document.documentElement.setAttribute('data-theme', 'dark');
         }
     </script>
-    <link rel="stylesheet" href="styles.css?v=37">
-    <link rel="stylesheet" href="appointment.css?v=37">
+    <link rel="stylesheet" href="styles.css?v=38">
+    <link rel="stylesheet" href="appointment.css?v=38">
 </head>
 <body>
 
@@ -387,7 +383,7 @@ if (isset($conn) && $conn instanceof mysqli) {
                     <h1>My <span class="hero-highlight">Appointments</span></h1>
                     <p class="my-appts-subtitle">
                         Showing bookings for <strong><?php echo htmlspecialchars($patientSession["email"] ?? ""); ?></strong>
-                        &mdash; <a href="signin.php" class="inline-sky-link">Switch account</a>
+                        &mdash; <a href="profile.php?logout=1" class="inline-sky-link">Switch account</a>
                     </p>
                 </div>
 
@@ -528,19 +524,25 @@ if (isset($conn) && $conn instanceof mysqli) {
 
             <span class="eyebrow-text" style="margin-bottom: 6px;">Reschedule or Modify</span>
             <h2 id="editModalHeading">Update <span id="editModalRefLabel" class="hero-highlight">CDC-0000</span></h2>
-            <p class="appt-modal-sub">Adjust your dental service, preferred date, or contact number below.</p>
+            <p class="appt-modal-sub">Adjust your dental services, preferred date and time, or contact number below.</p>
 
-            <form method="POST" action="my-appointments.php" id="editAppointmentForm" class="appt-modal-form" novalidate>
+            <form method="POST" action="my-appointments.php" id="editAppointmentForm" class="appt-modal-form" autocomplete="off" novalidate>
                 <input type="hidden" name="action" value="update_appointment">
                 <input type="hidden" name="appointment_id" id="editAppointmentId" value="">
 
                 <div class="form-group">
-                    <label for="editService">Type of service</label>
-                    <select id="editService" name="service" required>
+                    <div class="services-header">
+                        <label>Services (choose one or more)</label>
+                        <span id="editSelectedServiceCount" class="services-count-badge">0 selected</span>
+                    </div>
+                    <div class="services-grid" id="editServicesGrid">
                         <?php foreach ($allowedServices as $srv) { ?>
-                            <option value="<?php echo htmlspecialchars($srv); ?>"><?php echo htmlspecialchars($srv); ?></option>
+                            <label class="service-tile">
+                                <input type="checkbox" name="service[]" value="<?php echo htmlspecialchars($srv); ?>">
+                                <span><?php echo htmlspecialchars($srv); ?></span>
+                            </label>
                         <?php } ?>
-                    </select>
+                    </div>
                 </div>
 
                 <div class="form-group">
@@ -589,11 +591,8 @@ if (isset($conn) && $conn instanceof mysqli) {
                 <?php if ($hasApptTimeInAppts) { ?>
                 <div class="form-group">
                     <label for="editAppointmentTime">Preferred time</label>
-                    <select id="editAppointmentTime" name="appointmentTime">
-                        <option value="">Keep / Select time</option>
-                        <?php foreach ($allowedTimeSlots as $slot) { ?>
-                            <option value="<?php echo htmlspecialchars($slot); ?>"><?php echo htmlspecialchars($slot); ?></option>
-                        <?php } ?>
+                    <select id="editAppointmentTime" name="appointmentTime" required>
+                        <option value="">Select open time slot</option>
                     </select>
                 </div>
                 <?php } ?>
@@ -630,7 +629,7 @@ if (isset($conn) && $conn instanceof mysqli) {
                 (<span id="cancelModalServiceLabel">Service</span> on <span id="cancelModalDateLabel">Date</span>)?
             </p>
 
-            <form method="POST" action="my-appointments.php" class="appt-modal-form">
+            <form method="POST" action="my-appointments.php" class="appt-modal-form" autocomplete="off">
                 <input type="hidden" name="action" value="cancel_appointment">
                 <input type="hidden" name="appointment_id" id="cancelAppointmentId" value="">
 
@@ -717,8 +716,11 @@ if (isset($conn) && $conn instanceof mysqli) {
         </svg>
     </button>
 
-    <script src="index.js?v=37"></script>
+    <script src="index.js?v=38"></script>
     <script>
+        window.CLINIC_TIME_SLOTS = <?php echo json_encode($allowedTimeSlots); ?>;
+        window.BOOKED_SLOTS = <?php echo json_encode((object)$bookedSlots, JSON_HEX_TAG | JSON_HEX_AMP); ?>;
+
         document.addEventListener("DOMContentLoaded", () => {
             const popup = document.getElementById('restrictionPopup');
             const popupTitle = document.getElementById('restrictionPopupTitle');
@@ -754,7 +756,14 @@ if (isset($conn) && $conn instanceof mysqli) {
             const editForm = document.getElementById('editAppointmentForm');
             const editAppointmentId = document.getElementById('editAppointmentId');
             const editModalRefLabel = document.getElementById('editModalRefLabel');
-            const editService = document.getElementById('editService');
+            const editServicesGrid = document.getElementById('editServicesGrid');
+            const editServiceCheckboxes = Array.from(document.querySelectorAll('#editServicesGrid input[name="service[]"]'));
+            const editSelectedServiceCount = document.getElementById('editSelectedServiceCount');
+            const clinicTimeSlots = Array.isArray(window.CLINIC_TIME_SLOTS) ? window.CLINIC_TIME_SLOTS : [];
+            const bookedSlots = window.BOOKED_SLOTS || {};
+            // The appointment being edited: its own slot stays selectable for it
+            let editingOwnDate = '';
+            let editingOwnTime = '';
             const editAppointmentTime = document.getElementById('editAppointmentTime');
             const editContactNumber = document.getElementById('editContactNumber');
 
@@ -786,6 +795,42 @@ if (isset($conn) && $conn instanceof mysqli) {
 
             let viewYear = currentYear;
             let viewMonth = currentMonth;
+
+            function updateEditServiceCount() {
+                const count = editServiceCheckboxes.filter((cb) => cb.checked).length;
+                if (editSelectedServiceCount) editSelectedServiceCount.textContent = `${count} selected`;
+                editServiceCheckboxes.forEach((cb) => {
+                    const tile = cb.closest('.service-tile');
+                    if (tile) tile.classList.toggle('is-checked', cb.checked);
+                });
+            }
+            if (editServicesGrid) editServicesGrid.addEventListener('change', updateEditServiceCount);
+
+            // Fixed slots: booked ones are disabled, cancelled ones are open again, nothing shifts
+            function renderEditTimeSlots(dateIso, selectedTime) {
+                if (!editAppointmentTime) return;
+                const taken = new Set(bookedSlots[dateIso] || []);
+                if (dateIso === editingOwnDate) taken.delete(editingOwnTime);
+
+                editAppointmentTime.innerHTML = '';
+                const placeholder = document.createElement('option');
+                placeholder.value = '';
+                placeholder.textContent = 'Select open time slot';
+                editAppointmentTime.appendChild(placeholder);
+
+                clinicTimeSlots.forEach((slot) => {
+                    const opt = document.createElement('option');
+                    opt.value = slot;
+                    if (taken.has(slot)) {
+                        opt.disabled = true;
+                        opt.textContent = `${slot} — Booked`;
+                    } else {
+                        opt.textContent = `${slot} — Open`;
+                        if (slot === selectedTime) opt.selected = true;
+                    }
+                    editAppointmentTime.appendChild(opt);
+                });
+            }
 
             function formatIsoDate(year, monthIndex, day) {
                 return `${year}-${String(monthIndex + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
@@ -873,6 +918,7 @@ if (isset($conn) && $conn instanceof mysqli) {
                     } else {
                         btn.addEventListener('click', () => {
                             editHiddenDateInput.value = cellIso;
+                            renderEditTimeSlots(cellIso, editAppointmentTime ? editAppointmentTime.value : '');
                             editDateText.textContent = formatDisplayDate(viewYear, viewMonth, day);
                             editCalendarPopover.classList.remove('open');
                             editDateDisplayBtn.setAttribute('aria-expanded', 'false');
@@ -971,14 +1017,18 @@ if (isset($conn) && $conn instanceof mysqli) {
 
                     editAppointmentId.value = id;
                     editModalRefLabel.textContent = ref;
-                    editService.value = service;
+                    const currentServices = service.split(',').map((s) => s.trim());
+                    editServiceCheckboxes.forEach((cb) => {
+                        cb.checked = currentServices.includes(cb.value);
+                    });
+                    updateEditServiceCount();
                     editHiddenDateInput.value = dateIso;
                     editDateText.textContent = prettyDate;
                     editContactNumber.value = contact;
 
-                    if (editAppointmentTime) {
-                        editAppointmentTime.value = timeVal;
-                    }
+                    editingOwnDate = dateIso;
+                    editingOwnTime = timeVal;
+                    renderEditTimeSlots(dateIso, timeVal);
 
                     const parts = dateIso.split('-').map(Number);
                     if (parts.length === 3 && parts[0] >= currentYear && parts[0] <= maxAllowedYear) {
@@ -996,6 +1046,7 @@ if (isset($conn) && $conn instanceof mysqli) {
 
             function closeEditModal() {
                 if (!editModal) return;
+                if (editForm) editForm.reset();
                 editModal.classList.remove('show');
                 if (editCalendarPopover) editCalendarPopover.classList.remove('open');
             }
@@ -1012,9 +1063,20 @@ if (isset($conn) && $conn instanceof mysqli) {
 
             if (editForm) {
                 editForm.addEventListener('submit', (e) => {
+                    if (!editServiceCheckboxes.some((cb) => cb.checked)) {
+                        e.preventDefault();
+                        showRestrictionPopup("Please select at least one dental service.", editServicesGrid, "Service Required");
+                        return;
+                    }
                     if (!editHiddenDateInput.value) {
                         e.preventDefault();
                         showRestrictionPopup("Please select a valid appointment date.", editDateDisplayBtn, "Date Required");
+                        return;
+                    }
+                    if (editAppointmentTime && !editAppointmentTime.value) {
+                        e.preventDefault();
+                        editAppointmentTime.focus();
+                        showRestrictionPopup("Please select an open time slot.", editAppointmentTime, "Preferred Time Required");
                         return;
                     }
                     if (!/^09[0-9]{9}$/.test(editContactNumber.value)) {
