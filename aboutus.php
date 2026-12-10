@@ -18,7 +18,7 @@ $isSignedIn = isset($_SESSION["patient"]) && is_array($_SESSION["patient"]) && !
             document.documentElement.setAttribute('data-theme', 'dark');
         }
     </script>
-    <link rel="stylesheet" href="styles.css?v=21">
+    <link rel="stylesheet" href="styles.css?v=41">
 </head>
 <body>
 
@@ -191,7 +191,7 @@ $isSignedIn = isset($_SESSION["patient"]) && is_array($_SESSION["patient"]) && !
             </div>
         </div>
     </footer>
-    <script src="index.js?v=21"></script>
+    <script src="index.js?v=41"></script>
 
 </body>
 </html>
