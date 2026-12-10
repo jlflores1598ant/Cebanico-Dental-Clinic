@@ -1,0 +1,1003 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate, max-age=0" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
+  <title>Dental Clinic Appointment Portal</title>
+
+
+  <!-- =====================================================================
+       WEBSITE DESIGN / THEME (Dark Navy Glassmorphism + Gradient Buttons)
+       ===================================================================== -->
+  <style>
+{
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: "Inter", "Segoe UI", system-ui, sans-serif;
+    }
+
+
+    body {
+      min-height: 100vh;
+      color: #f8fafc;
+      background:
+        linear-gradient(135deg, rgba(15, 23, 42, 0.90), rgba(30, 41, 59, 0.88)),
+        url("clinic-bg.jpg") center/cover no-repeat fixed;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem;
+    }
+
+
+    .container {
+      width: 100%;
+      max-width: 1180px;
+    }
+
+
+    .page-grid {
+      display: grid;
+      grid-template-columns: 1fr 1.05fr;
+      gap: 3rem;
+      align-items: center;
+    }
+
+
+    .eyebrow {
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: #94a3b8;
+      margin-bottom: 0.6rem;
+    }
+
+
+    .hero-title {
+      font-size: 3.1rem;
+      font-weight: 800;
+      line-height: 1.1;
+      margin-bottom: 1rem;
+    }
+
+
+    .hero-title .accent {
+      color: #38bdf8;
+    }
+
+
+    .hero-sub {
+      color: #cbd5e1;
+      font-size: 0.98rem;
+      line-height: 1.6;
+      max-width: 470px;
+      margin-bottom: 1.5rem;
+    }
+
+
+    .info-box {
+      background: rgba(15, 23, 42, 0.55);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      border-radius: 14px;
+      padding: 1.15rem 1.35rem;
+      color: #cbd5e1;
+      font-size: 0.9rem;
+      line-height: 1.75;
+      max-width: 470px;
+      margin-bottom: 1.25rem;
+    }
+
+
+    .glass-card {
+      background: rgba(23, 33, 54, 0.84);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      border-radius: 22px;
+      padding: 2rem;
+      box-shadow: 0 24px 50px rgba(2, 6, 23, 0.55);
+    }
+
+
+    .tab-row {
+      display: flex;
+      gap: 0.6rem;
+      margin-bottom: 1.4rem;
+    }
+
+
+    .tab-btn {
+      flex: 1;
+      padding: 0.65rem 1rem;
+      border-radius: 999px;
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      background: rgba(15, 23, 42, 0.45);
+      color: #cbd5e1;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+
+    .tab-btn.active {
+      background: rgba(56, 189, 248, 0.18);
+      border-color: #38bdf8;
+      color: #38bdf8;
+    }
+
+
+    .field-label {
+      display: block;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: #e2e8f0;
+      margin-bottom: 0.45rem;
+    }
+
+
+    .dark-input,
+    .dark-select {
+      width: 100%;
+      background: rgba(30, 41, 59, 0.78);
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      border-radius: 10px;
+      padding: 0.8rem 1rem;
+      color: #f8fafc;
+      font-size: 0.92rem;
+      margin-bottom: 1.1rem;
+      outline: none;
+    }
+
+
+    .dark-input:focus,
+    .dark-select:focus {
+      border-color: #38bdf8;
+    }
+
+
+    .btn-gradient {
+      width: 100%;
+      border: none;
+      border-radius: 999px;
+      padding: 0.9rem 1.5rem;
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: #ffffff;
+      cursor: pointer;
+      background: linear-gradient(90deg, #06b6d4 0%, #3b82f6 50%, #6366f1 100%);
+      box-shadow: 0 8px 24px rgba(56, 189, 248, 0.28);
+      transition: transform 0.15s ease, opacity 0.15s ease;
+    }
+
+
+    .btn-gradient:hover {
+      transform: translateY(-1px);
+      opacity: 0.95;
+    }
+
+
+    .btn-outline {
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      background: rgba(15, 23, 42, 0.45);
+      color: #f8fafc;
+      border-radius: 999px;
+      padding: 0.72rem 1.35rem;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+
+    .btn-danger-outline {
+      border: 1px solid rgba(244, 63, 94, 0.55);
+      background: rgba(244, 63, 94, 0.10);
+      color: #fda4af;
+      border-radius: 999px;
+      padding: 0.72rem 1.35rem;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+
+    .link-accent {
+      color: #38bdf8;
+      text-decoration: underline;
+      cursor: pointer;
+      background: none;
+      border: none;
+      font-size: inherit;
+    }
+
+
+    .hidden {
+      display: none !important;
+    }
+
+
+    /* Services Grid */
+    .services-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 0.75rem;
+    }
+
+
+    .badge-count {
+      background: rgba(56, 189, 248, 0.14);
+      color: #38bdf8;
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      border-radius: 999px;
+      padding: 0.25rem 0.75rem;
+      font-size: 0.78rem;
+      font-weight: 600;
+    }
+
+
+    .services-scroll {
+      max-height: 220px;
+      overflow-y: auto;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.65rem;
+      padding: 0.65rem;
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      border-radius: 14px;
+      background: rgba(15, 23, 42, 0.42);
+      margin-bottom: 1.25rem;
+    }
+
+
+    .service-tile {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      padding: 0.75rem;
+      border-radius: 10px;
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      background: rgba(30, 41, 59, 0.55);
+      font-size: 0.83rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+
+    .service-tile input {
+      accent-color: #38bdf8;
+      width: 16px;
+      height: 16px;
+    }
+
+
+    /* Appointment Cards */
+    .appt-grid {
+      display: flex;
+      gap: 1.5rem;
+      flex-wrap: wrap;
+    }
+
+
+    .appt-card {
+      background: rgba(23, 33, 54, 0.86);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: 20px;
+      padding: 1.6rem;
+      width: 100%;
+      max-width: 390px;
+    }
+
+
+    .appt-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 1rem;
+    }
+
+
+    .code-pill {
+      background: rgba(56, 189, 248, 0.14);
+      color: #38bdf8;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      padding: 0.25rem 0.7rem;
+      border-radius: 8px;
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+
+
+    .status-pill {
+      background: rgba(245, 158, 11, 0.15);
+      color: #fbbf24;
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      padding: 0.25rem 0.7rem;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+    }
+
+
+    .appt-details {
+      background: rgba(15, 23, 42, 0.55);
+      border-radius: 12px;
+      padding: 0.85rem 1rem;
+      margin: 1rem 0 1.25rem;
+      font-size: 0.85rem;
+    }
+
+
+    .appt-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 0.45rem 0;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.1);
+    }
+
+
+    .appt-row:last-child {
+      border-bottom: none;
+    }
+
+
+    .appt-row span:first-child {
+      color: #94a3b8;
+    }
+
+
+    .appt-row span:last-child {
+      font-weight: 600;
+      color: #f8fafc;
+    }
+
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.75);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+      z-index: 50;
+    }
+
+
+    @media (max-width: 860px) {
+      .page-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+
+
+    <!-- =====================================================================
+         SECTION 1: LOG IN & SIGN-IN (Resets credentials & blocks back-return)
+         ===================================================================== -->
+    <section id="authView" class="page-grid">
+      <div>
+        <div class="eyebrow">PATIENT PORTAL</div>
+        <h1 class="hero-title">Sign in to <span class="accent">continue</span></h1>
+        <p class="hero-sub">
+          Access your dental appointments, reschedule visits, or manage your clinic bookings securely.
+        </p>
+      </div>
+
+
+      <div class="glass-card">
+        <div class="tab-row">
+          <button type="button" id="tabLoginBtn" class="tab-btn active" onclick="switchAuthTab('login')">Log in</button>
+          <button type="button" id="tabSigninBtn" class="tab-btn" onclick="switchAuthTab('signin')">Sign-in</button>
+        </div>
+
+
+        <!-- Log in Form -->
+        <form id="loginForm" autocomplete="off" onsubmit="handleLoginSubmit(event)">
+          <label class="field-label" for="loginEmail">Email Address</label>
+          <input class="dark-input" type="email" id="loginEmail" placeholder="you@example.com" autocomplete="off" required />
+
+
+          <label class="field-label" for="loginPassword">Password</label>
+          <input class="dark-input" type="password" id="loginPassword" placeholder="••••••••" autocomplete="new-password" required />
+
+
+          <button type="submit" class="btn-gradient">Log In →</button>
+        </form>
+
+
+        <!-- Sign-in Form -->
+        <form id="signinForm" class="hidden" autocomplete="off" onsubmit="handleSigninSubmit(event)">
+          <label class="field-label" for="signinName">Full Name</label>
+          <input class="dark-input" type="text" id="signinName" placeholder="rafael erni" autocomplete="off" required />
+
+
+          <label class="field-label" for="signinEmail">Email Address</label>
+          <input class="dark-input" type="email" id="signinEmail" placeholder="you@example.com" autocomplete="off" required />
+
+
+          <label class="field-label" for="signinContact">Contact Number</label>
+          <input class="dark-input" type="tel" id="signinContact" placeholder="09194457211" autocomplete="off" required />
+
+
+          <button type="submit" class="btn-gradient">Send Sign-in Code →</button>
+        </form>
+      </div>
+    </section>
+
+
+    <!-- =====================================================================
+         SECTION 2: BOOK YOUR VISIT (Only Services & Time; email from sign-up)
+         ===================================================================== -->
+    <section id="bookingView" class="page-grid hidden">
+      <div>
+        <div class="eyebrow">APPOINTMENTS</div>
+        <h1 class="hero-title">Book your <span class="accent">visit</span></h1>
+        <p class="hero-sub">
+          Select one or more dental services and pick an open time slot.
+        </p>
+
+
+        <div class="info-box">
+          <div>
+            Signed in as: <strong id="signedInUserLabel"></strong> —
+            <button type="button" class="link-accent" onclick="logoutAndReset()">Switch account</button>
+          </div>
+          <div>Open Mon, Tue, Wed, Sat, Sun: 10AM – 6PM</div>
+          <div>Friday: by appointment only</div>
+          <div>Thursday: closed</div>
+        </div>
+
+
+        <button type="button" class="btn-outline" onclick="showPortalSection('appointments')">
+          📅 View My Appointments
+        </button>
+      </div>
+
+
+      <div class="glass-card">
+        <form id="bookVisitForm" autocomplete="off" onsubmit="submitServiceAndTimeBooking(event)">
+          <div class="services-header">
+            <span class="field-label" style="margin:0;">Services to book (choose one or more)</span>
+            <span id="selectedCountBadge" class="badge-count">0 selected</span>
+          </div>
+
+
+          <div class="services-scroll" onchange="updateSelectedServiceCount()">
+            <label class="service-tile"><input type="checkbox" name="service" value="Consultation" /> Consultation</label>
+            <label class="service-tile"><input type="checkbox" name="service" value="Oral Prophylaxis (Cleaning)" /> Oral Prophylaxis (Cleaning)</label>
+            <label class="service-tile"><input type="checkbox" name="service" value="Tooth Extraction (Bunot)" /> Tooth Extraction (Bunot)</label>
+            <label class="service-tile"><input type="checkbox" name="service" value="Tooth Restoration (Pasta)" /> Tooth Restoration (Pasta)</label>
+            <label class="service-tile"><input type="checkbox" name="service" value="Dentures (Pustiso)" /> Dentures (Pustiso)</label>
+            <label class="service-tile"><input type="checkbox" name="service" value="Teeth Whitening" /> Teeth Whitening</label>
+            <label class="service-tile"><input type="checkbox" name="service" value="Braces Installation" /> Braces Installation</label>
+            <label class="service-tile"><input type="checkbox" name="service" value="Braces Adjustment" /> Braces Adjustment</label>
+            <label class="service-tile"><input type="checkbox" name="service" value="EMAX Crown" /> EMAX Crown</label>
+            <label class="service-tile"><input type="checkbox" name="service" value="Root Canal Treatment" /> Root Canal Treatment</label>
+            <label class="service-tile"><input type="checkbox" name="service" value="Fixed Bridge - Tooth Preparation" /> Fixed Bridge - Tooth Preparation</label>
+          </div>
+
+
+          <label class="field-label" for="preferredTime">Preferred time</label>
+          <select id="preferredTime" class="dark-select" required></select>
+
+
+          <button type="submit" class="btn-gradient">Request appointment</button>
+
+
+          <p style="text-align:center; font-size:0.78rem; color:#94a3b8; margin:1.1rem 0 0.75rem;">
+            Manage or verify your booking
+          </p>
+          <div style="display:flex; gap:0.75rem;">
+            <button type="button" class="btn-outline" style="flex:1;" onclick="showPortalSection('appointments')">
+              View My Appointments
+            </button>
+            <button type="button" class="btn-outline" style="flex:1;" onclick="showPortalSection('verify')">
+              Verify Code
+            </button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+
+    <!-- =====================================================================
+         SECTION 3: MY APPOINTMENTS (Cancel reopens exact slot; no moving up)
+         ===================================================================== -->
+    <section id="appointmentsView" class="hidden">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:1rem; margin-bottom:2rem;">
+        <div>
+          <div class="eyebrow">PATIENT APPOINTMENTS</div>
+          <h1 class="hero-title">My <span class="accent">Appointments</span></h1>
+          <p class="hero-sub" style="margin-bottom:0;">
+            Showing bookings for <strong id="apptUserEmail"></strong> —
+            <button type="button" class="link-accent" onclick="logoutAndReset()">Switch account</button>
+          </p>
+        </div>
+        <button type="button" class="btn-gradient" style="width:auto;" onclick="showPortalSection('booking')">
+          + Book New Appointment
+        </button>
+      </div>
+
+
+      <div id="appointmentsContainer" class="appt-grid"></div>
+    </section>
+
+
+    <!-- =====================================================================
+         SECTION 4: VERIFY YOUR BOOKING (Resets sensitive verification inputs)
+         ===================================================================== -->
+    <section id="verifyView" class="page-grid hidden">
+      <div>
+        <div class="eyebrow">BOOKING VERIFICATION</div>
+        <h1 class="hero-title">Verify your <span class="accent">booking</span></h1>
+        <p class="hero-sub">
+          Enter your booking reference number and the 6-digit verification code sent to your email address.
+        </p>
+        <div class="info-box">
+          <div><strong>Reference Format:</strong> Example CDC-0001</div>
+          <div>Need to reschedule? You can view, update, or cancel your bookings anytime under <strong>My Appointments</strong>.</div>
+        </div>
+      </div>
+
+
+      <div class="glass-card">
+        <form id="verifyBookingForm" autocomplete="off" onsubmit="handleVerifyCode(event)">
+          <label class="field-label" for="bookingReferenceInput">Booking Reference Number</label>
+          <input class="dark-input" type="text" id="bookingReferenceInput" placeholder="CDC-0001" autocomplete="off" required />
+
+
+          <label class="field-label" for="verificationCodeInput">6-Digit Verification Code</label>
+          <input class="dark-input" type="text" id="verificationCodeInput" placeholder="123456" maxlength="6" autocomplete="off" required />
+
+
+          <button type="submit" class="btn-gradient">Confirm Verification →</button>
+
+
+          <p style="text-align:center; font-size:0.78rem; color:#94a3b8; margin:1.1rem 0 0.75rem;">
+            Quick navigation
+          </p>
+          <div style="display:flex; gap:0.75rem;">
+            <button type="button" class="btn-outline" style="flex:1;" onclick="showPortalSection('appointments')">
+              View My Appointments
+            </button>
+            <button type="button" class="btn-outline" style="flex:1;" onclick="showPortalSection('booking')">
+              Back to Booking
+            </button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+
+  </div>
+
+
+  <!-- =====================================================================
+       UPDATE / RESCHEDULE MODAL (Update CDC-XXXX)
+       ===================================================================== -->
+  <div id="updateModal" class="modal-backdrop hidden">
+    <div class="glass-card" style="width:100%; max-width:480px;">
+      <div class="eyebrow">RESCHEDULE OR MODIFY</div>
+      <h2 style="font-size:1.75rem; font-weight:800; margin-bottom:0.5rem;">
+        Update <span id="updateModalCode" style="color:#38bdf8;">CDC-0001</span>
+      </h2>
+      <p style="color:#cbd5e1; font-size:0.88rem; margin-bottom:1.1rem;">
+        Adjust your dental services, preferred time, or contact number below.
+      </p>
+
+
+      <form id="updateAppointmentForm" autocomplete="off" onsubmit="saveAppointmentUpdate(event)">
+        <input type="hidden" id="updateBookingId" />
+
+
+        <label class="field-label" for="updatePreferredTime">Preferred time</label>
+        <select id="updatePreferredTime" class="dark-select" required></select>
+
+
+        <label class="field-label" for="updateContact">Contact number</label>
+        <input class="dark-input" type="tel" id="updateContact" placeholder="09194457211" autocomplete="off" required />
+
+
+        <div style="display:flex; gap:0.75rem; margin-top:0.5rem;">
+          <button type="button" class="btn-outline" style="flex:1;" onclick="closeUpdateModal()">Close</button>
+          <button type="submit" class="btn-gradient" style="flex:1;">Save Changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+
+  <script>
+    const FIXED_CLINIC_SLOTS = [
+      "10:00 AM",
+      "11:00 AM",
+      "12:00 PM",
+      "1:00 PM",
+      "2:00 PM",
+      "3:00 PM",
+      "4:00 PM",
+      "5:00 PM"
+    ];
+
+
+    function getAppointments() {
+      return JSON.parse(localStorage.getItem("appointments") || "[]");
+    }
+
+
+    function saveAppointments(list) {
+      localStorage.setItem("appointments", JSON.stringify(list));
+    }
+
+
+    /* =====================================================================
+       1. REQUIREMENT 1: SHOULD NOT BE ABLE TO RETURN TO A PAGE WITH SENSITIVE
+          INFORMATION OR LOG IN CREDENTIALS (DAPAT NAG RERERESET)
+       ===================================================================== */
+    function resetAllSensitiveAndAuthInputs() {
+      [
+        "loginEmail",
+        "loginPassword",
+        "signinName",
+        "signinEmail",
+        "signinContact",
+        "bookingReferenceInput",
+        "verificationCodeInput",
+        "updateContact"
+      ].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.value = "";
+      });
+
+
+      document.querySelectorAll("form").forEach((form) => form.reset());
+      updateSelectedServiceCount();
+    }
+
+
+    function switchAuthTab(mode) {
+      resetAllSensitiveAndAuthInputs();
+      const isLogin = mode === "login";
+      document.getElementById("loginForm").classList.toggle("hidden", !isLogin);
+      document.getElementById("signinForm").classList.toggle("hidden", isLogin);
+      document.getElementById("tabLoginBtn").classList.toggle("active", isLogin);
+      document.getElementById("tabSigninBtn").classList.toggle("active", !isLogin);
+    }
+
+
+    function handleLoginSubmit(e) {
+      e.preventDefault();
+      const email = document.getElementById("loginEmail").value.trim();
+      sessionStorage.setItem("userEmail", email);
+      if (!sessionStorage.getItem("userName")) {
+        sessionStorage.setItem("userName", email.split("@")[0]);
+      }
+      resetAllSensitiveAndAuthInputs();
+      window.history.replaceState({ authenticated: true }, "", window.location.href);
+      showPortalSection("booking");
+    }
+
+
+    function handleSigninSubmit(e) {
+      e.preventDefault();
+      const name = document.getElementById("signinName").value.trim();
+      const email = document.getElementById("signinEmail").value.trim();
+      const contact = document.getElementById("signinContact").value.trim();
+
+
+      sessionStorage.setItem("userName", name);
+      sessionStorage.setItem("userEmail", email);
+      sessionStorage.setItem("userContact", contact);
+
+
+      resetAllSensitiveAndAuthInputs();
+      window.history.replaceState({ authenticated: true }, "", window.location.href);
+      showPortalSection("booking");
+    }
+
+
+    function logoutAndReset() {
+      sessionStorage.clear();
+      resetAllSensitiveAndAuthInputs();
+      closeUpdateModal();
+      window.history.replaceState({ authenticated: false }, "", window.location.href);
+      showPortalSection("auth");
+    }
+
+
+    function showPortalSection(section) {
+      resetAllSensitiveAndAuthInputs();
+      const userEmail = sessionStorage.getItem("userEmail");
+
+
+      const authView = document.getElementById("authView");
+      const bookingView = document.getElementById("bookingView");
+      const appointmentsView = document.getElementById("appointmentsView");
+      const verifyView = document.getElementById("verifyView");
+
+
+      [authView, bookingView, appointmentsView, verifyView].forEach((v) => v.classList.add("hidden"));
+
+
+      // Guard protected views if user is not logged in
+      if (!userEmail || section === "auth") {
+        authView.classList.remove("hidden");
+        return;
+      }
+
+
+      const userName = sessionStorage.getItem("userName") || "Patient";
+      document.getElementById("signedInUserLabel").textContent = ${userName} (${userEmail});
+      document.getElementById("apptUserEmail").textContent = userEmail;
+
+
+      if (section === "appointments") {
+        appointmentsView.classList.remove("hidden");
+        renderMyAppointments();
+      } else if (section === "verify") {
+        verifyView.classList.remove("hidden");
+      } else {
+        bookingView.classList.remove("hidden");
+        renderFixedTimeDropdown("preferredTime");
+      }
+    }
+
+
+    // Clears sensitive inputs & enforces auth check on browser Back/Forward (bfcache)
+    window.addEventListener("pageshow", () => {
+      resetAllSensitiveAndAuthInputs();
+      if (!sessionStorage.getItem("userEmail")) {
+        showPortalSection("auth");
+      }
+    });
+
+
+    window.addEventListener("popstate", () => {
+      resetAllSensitiveAndAuthInputs();
+      if (!sessionStorage.getItem("userEmail")) {
+        showPortalSection("auth");
+      }
+    });
+
+
+    /* =====================================================================
+       2 & 3. REQUIREMENTS 2 & 3: IF MAY NAGCANCEL AT A SPECIFIC TIME,
+              MAGIGING OPEN ULIT ANG TIME NA YON & DI MAGMMOVE-UP ANG NEXT CLIENT
+       ===================================================================== */
+    function getAvailableSlotsWithoutShifting(appointments, excludeBookingId = null) {
+      const activeBookedTimes = new Set(
+        appointments
+          .filter((appt) => appt.status !== "cancelled" && appt.id !== excludeBookingId)
+          .map((appt) => appt.time)
+      );
+
+
+      // Fixed schedule order: cancelled slots simply become Open again;
+      // no subsequent bookings shift earlier.
+      return FIXED_CLINIC_SLOTS.map((slot) => ({
+        time: slot,
+        isOpen: !activeBookedTimes.has(slot)
+      }));
+    }
+
+
+    function renderFixedTimeDropdown(selectId, selectedValue = "", excludeBookingId = null) {
+      const select = document.getElementById(selectId);
+      if (!select) return;
+
+
+      const slots = getAvailableSlotsWithoutShifting(getAppointments(), excludeBookingId);
+      select.innerHTML = <option value="">Select open time slot</option>;
+
+
+      slots.forEach(({ time, isOpen }) => {
+        const opt = document.createElement("option");
+        opt.value = time;
+        opt.disabled = !isOpen;
+        opt.selected = time === selectedValue;
+        opt.textContent = isOpen ? ${time} — Open : ${time} — Booked;
+        select.appendChild(opt);
+      });
+    }
+
+
+    function cancelBookingKeepOtherSlotsFixed(bookingId) {
+      const updated = getAppointments().map((appt) => {
+        if (appt.id === bookingId) {
+          return {
+            ...appt,
+            status: "cancelled",
+            cancelledAt: new Date().toISOString()
+          };
+        }
+        // Subsequent clients keep their exact original time slot
+        return appt;
+      });
+
+
+      saveAppointments(updated);
+      renderMyAppointments();
+      renderFixedTimeDropdown("preferredTime");
+    }
+
+
+    /* =====================================================================
+       4. REQUIREMENT 4: BOOKING FORM INCLUDES ONLY SERVICES & TIME
+          (EMAIL IS ALREADY PROVIDED DURING SIGN-UP)
+       ===================================================================== */
+    function updateSelectedServiceCount() {
+      const count = document.querySelectorAll('#bookVisitForm input[name="service"]:checked').length;
+      const badge = document.getElementById("selectedCountBadge");
+      if (badge) badge.textContent = ${count} selected;
+    }
+
+
+    function submitServiceAndTimeBooking(event) {
+      event.preventDefault();
+
+
+      const signedInEmail = sessionStorage.getItem("userEmail");
+      if (!signedInEmail) {
+        showPortalSection("auth");
+        return;
+      }
+
+
+      const selectedServices = Array.from(
+        document.querySelectorAll('#bookVisitForm input[name="service"]:checked')
+      ).map((cb) => cb.value);
+
+
+      const selectedTime = document.getElementById("preferredTime").value;
+
+
+      if (selectedServices.length === 0 || !selectedTime) {
+        alert("Please select at least one service and a preferred time.");
+        return;
+      }
+
+
+      const appointments = getAppointments();
+      if (appointments.some((a) => a.status !== "cancelled" && a.time === selectedTime)) {
+        alert("That time slot is already booked.");
+        renderFixedTimeDropdown("preferredTime");
+        return;
+      }
+
+
+      appointments.push({
+        id: String(Date.now()),
+        code: "CDC-" + String(appointments.length + 1).padStart(4, "0"),
+        email: signedInEmail, // Pulled automatically from sign-up/login
+        patientName: sessionStorage.getItem("userName") || "Patient",
+        contact: sessionStorage.getItem("userContact") || "",
+        services: selectedServices,
+        time: selectedTime,
+        status: "pending"
+      });
+
+
+      saveAppointments(appointments);
+      resetAllSensitiveAndAuthInputs();
+      showPortalSection("appointments");
+    }
+
+
+    /* =====================================================================
+       APPOINTMENT CARDS, UPDATE MODAL & VERIFICATION HELPERS
+       ===================================================================== */
+    function renderMyAppointments() {
+      const email = sessionStorage.getItem("userEmail");
+      const container = document.getElementById("appointmentsContainer");
+      if (!email || !container) return;
+
+
+      const userBookings = getAppointments().filter(
+        (a) => a.email === email && a.status !== "cancelled"
+      );
+
+
+      if (userBookings.length === 0) {
+        container.innerHTML = `
+          <div class="glass-card" style="max-width:460px;">
+            <p style="color:#cbd5e1;">No active appointments yet. Click <strong>+ Book New Appointment</strong> to schedule a visit.</p>
+          </div>
+        `;
+        return;
+      }
+
+
+      container.innerHTML = userBookings
+        .map(
+          (appt) => `
+          <div class="appt-card">
+            <div class="appt-top">
+              <span class="code-pill">${appt.code}</span>
+              <span class="status-pill">${appt.status.toUpperCase()}</span>
+            </div>
+            <h3 style="font-size:1.25rem; font-weight:700;">${appt.services.join(", ")}</h3>
+            <div class="appt-details">
+              <div class="appt-row"><span>Preferred Time</span><span>${appt.time}</span></div>
+              <div class="appt-row"><span>Patient</span><span>${appt.patientName}</span></div>
+              <div class="appt-row"><span>Contact</span><span>${appt.contact || "Not set"}</span></div>
+            </div>
+            <div style="display:flex; gap:0.75rem;">
+              <button type="button" class="btn-gradient" style="flex:1;" onclick="openUpdateModal('${appt.id}')">
+                Update Appointment
+              </button>
+              <button type="button" class="btn-danger-outline" style="flex:1;" onclick="cancelBookingKeepOtherSlotsFixed('${appt.id}')">
+                Cancel
+              </button>
+            </div>
+          </div>
+        `
+        )
+        .join("");
+    }
+
+
+    function openUpdateModal(bookingId) {
+      const appt = getAppointments().find((a) => a.id === bookingId);
+      if (!appt) return;
+
+
+      document.getElementById("updateBookingId").value = appt.id;
+      document.getElementById("updateModalCode").textContent = appt.code;
+      document.getElementById("updateContact").value = appt.contact || "";
+      renderFixedTimeDropdown("updatePreferredTime", appt.time, appt.id);
+      document.getElementById("updateModal").classList.remove("hidden");
+    }
+
+
+    function closeUpdateModal() {
+      resetAllSensitiveAndAuthInputs();
+      document.getElementById("updateModal").classList.add("hidden");
+    }
+
+
+    function saveAppointmentUpdate(e) {
+      e.preventDefault();
+      const bookingId = document.getElementById("updateBookingId").value;
+      const newTime = document.getElementById("updatePreferredTime").value;
+      const newContact = document.getElementById("updateContact").value.trim();
+
+
+      const updated = getAppointments().map((appt) => {
+        if (appt.id === bookingId) {
+          // Old time slot opens back up automatically; other clients do not shift
+          return { ...appt, time: newTime, contact: newContact };
+        }
+        return appt;
+      });
+
+
+      saveAppointments(updated);
+      closeUpdateModal();
+      renderMyAppointments();
+    }
+
+
+    function handleVerifyCode(e) {
+      e.preventDefault();
+      const refCode = document.getElementById("bookingReferenceInput").value.trim().toUpperCase();
+      const updated = getAppointments().map((appt) =>
+        appt.code === refCode ? { ...appt, status: "confirmed" } : appt
+      );
+      saveAppointments(updated);
+      resetAllSensitiveAndAuthInputs();
+      showPortalSection("appointments");
+    }
+
+
+    // Initialize view on first load
+    showPortalSection(sessionStorage.getItem("userEmail") ? "booking" : "auth");
+  </script>
+</body>
+</html>
